@@ -260,13 +260,13 @@ msg_count = len(msg_list)
 
 if msg_count > 0:
     latest = msg_list[-1]
-    preview_text = html.escape(latest.get("message", "")[:45])
-    if len(latest.get("message", "")) > 45:
-        preview_text += "..."
+    raw_msg = latest.get("message", "")
+    preview_text = html.escape(raw_msg[:45] + ("..." if len(raw_msg) > 45 else ""))
     sender_short = html.escape(latest.get("from", ""))
     st.markdown(
         f"""
-        <div class="email-notif-container" title="From: {sender_short} — {html.escape(latest.get('message', ''))}">
+        <div style="position:fixed;top:3.5rem;right:1.25rem;z-index:1000050;"
+             title="From: {sender_short} — {html.escape(raw_msg)}">
             <div class="email-notif-badge">
                 <span>✉️ {preview_text}</span>
                 <span class="email-notif-count">{msg_count}</span>
@@ -275,6 +275,7 @@ if msg_count > 0:
         """,
         unsafe_allow_html=True,
     )
+
     #email notification
 st.session_state.setdefault("uploader_nonce", 0)
 
