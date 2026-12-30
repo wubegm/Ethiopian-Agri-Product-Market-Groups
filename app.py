@@ -772,7 +772,7 @@ with st.expander("📤 CSV ፋይል ይጫኑ (Upload CSV - Users)", expanded=F
     u_col1, u_col2 = st.columns([1.4, 1])
     if u_col1.button("⬆️ ፋይሉን አስገባ (Upload CSV)", key="users_upload_btn", width="stretch"):
         if user_csv is None:
-            st.error("እባክዎ መጀመሪያ CSV ፋይል ይምረጡ።")
+            st.error("እባክዎ መጀመሪያ ፋይል ይምረጡ።")
         else:
             try:
                 parsed_user_df = adapt_and_normalize(pd.read_csv(user_csv))
@@ -830,7 +830,7 @@ with act1:
 
             subject = st.text_input("ርዕስ", value=f"የገበያ ጥያቄ፦ {market_custom} - {product_custom}")
             message = st.text_area("መልዕክት", height=90, placeholder="ጥያቄዎን እዚህ ይጻፉ...")
-            submitted = st.form_submit_button("አስቀምጥና አዘጋጅ")
+            submitted = st.form_submit_button("መልዕክቱን ይላኩ")
 
         if submitted:
             chosen_market = market_custom.strip() if (market_choice == "__custom__" or market_custom.strip()) else market_choice
