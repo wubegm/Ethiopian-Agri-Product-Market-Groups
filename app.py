@@ -260,7 +260,6 @@ GROUP_EN = {
     3: "Fast-changing prices",
     4: "Dry-season markets",
 }
-LEVEL_CUTS = [("ዝቅተኛ (Low)", 0.30), ("መካከለኛ (Medium)", 0.35), ("ከፍተኛ (High)", float("inf"))]
 
 st.session_state.setdefault("owner", False)
 st.session_state.setdefault("owner_pwd_nonce", 0)
@@ -783,17 +782,17 @@ if owner_active:
                 height=90,
             )
             reply_subject = f"Re: {m['subject']}"
-mailto_href = (
-    f"mailto:{urllib.parse.quote(m['from'])}"
-    f"?subject={urllib.parse.quote(reply_subject)}"
-    f"&body={urllib.parse.quote(reply_text or '')}"
-)
+            mailto_href = (
+                f"mailto:{urllib.parse.quote(m['from'])}"
+                f"?subject={urllib.parse.quote(reply_subject)}"
+                f"&body={urllib.parse.quote(reply_text or '')}"
+            )
             b1, b2, b3 = st.columns([1.5, 1.1, 0.8])
             send_label = "መልስ አስቀምጥና ላክ (Resend)" if resend_ready else "መልስ አስቀምጥ (Resend key missing)"
             if b1.button(send_label, key=f"send_reply_{mid}", width="stretch"):
                 ok, status_msg = send_resend_email(
                     to_addr=m["from"],
-                    subject=f"Re: {m['subject']}",
+                    subject=reply_subject,
                     body=reply_text,
                     reply_to=_secret_or_env("RESEND_FROM", "onboarding@resend.dev"),
                 )
@@ -819,4 +818,3 @@ mailto_href = (
                 height=0,
             )
             st.session_state["scroll_to_msg_id"] = None
-
