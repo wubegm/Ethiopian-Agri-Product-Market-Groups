@@ -252,7 +252,6 @@ def focus_inbox_message(msg_id: int):
     st.session_state["scroll_to_msg_id"] = msg_id
     db_mark_read(msg_id)
 
-
 st.markdown(
     """
     <style>
