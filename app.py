@@ -916,7 +916,12 @@ elif choice == VIEWS[1]:
         plt.close(fig)
 else:
     st.dataframe(view_df, width="stretch")
-    st.download_button("መረጃውን አውርድ", view_df.to_csv(index=False).encode("utf-8"), "filtered_market_groups.csv", "text/csv")
+    st.download_button(
+        "መረጃውን አውርድ",
+        view_df.to_csv(index=False).encode("utf-8"),
+        "filtered_market_groups.csv",
+        "text/csv",
+    )
 
 st.markdown(
     f'<div class="surface-card">'
