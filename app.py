@@ -258,16 +258,55 @@ st.markdown(
     <style>
         .hero-banner {
             background: linear-gradient(125deg, #14532d 0%, #1b5e3a 52%, #2f855a 100%);
-            color: #ffffff !important; padding: 1.4rem 1.7rem; border-radius: 16px; margin-bottom: 1rem;
+            color: #ffffff !important;
+            padding: 1rem 1.35rem;
+            border-radius: 14px;
+            margin-bottom: 0.9rem;
         }
-        .hero-banner h1, .hero-banner p { color: #ffffff !important; margin: 0; }
+        .hero-banner h1 {
+            font-size: 1.2rem !important;
+            line-height: 1.35 !important;
+            font-weight: 700 !important;
+            margin: 0 0 0.25rem 0 !important;
+            color: #ffffff !important;
+        }
+        .hero-banner p {
+            font-size: 0.9rem !important;
+            line-height: 1.4 !important;
+            margin: 0 !important;
+            color: #e6f6ec !important;
+        }
         .summary-card {
             background: #ffffff;
             border: 1px solid #cfe0d4;
-            border-radius: 12px;
-            padding: 0.75rem 0.95rem;
+            border-radius: 10px;
+            padding: 0.65rem 0.85rem;
             box-shadow: 0 2px 8px rgba(20, 34, 25, 0.04);
         }
+        .summary-label {
+            font-size: 0.85rem !important;
+            color: #4b5563 !important;
+            margin-bottom: 0.15rem !important;
+        }
+        .summary-value {
+            font-size: 0.95rem !important;
+            font-weight: 700 !important;
+            color: #142219 !important;
+        }
+        .st-key-top_notif_btn {
+            position: fixed !important; top: 3.4rem !important; right: 1.25rem !important;
+            z-index: 1000050 !important; width: auto !important;
+        }
+        .st-key-top_notif_btn > button {
+            border-radius: 999px !important; padding: 0.4rem 0.95rem !important; font-weight: 700 !important;
+        }
+        .st-key-top_notif_btn.notif-alert > button { background-color: #dc2626 !important; color: #fff !important; }
+        .st-key-top_notif_btn.notif-idle > button { background-color: #334155 !important; color: #fff !important; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
         .summary-label {
             font-size: 0.95rem;
             color: #374151;
