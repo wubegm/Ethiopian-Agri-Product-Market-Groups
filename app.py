@@ -1,5 +1,5 @@
-import os
 import html
+import os
 import urllib.parse
 from datetime import datetime
 
@@ -17,8 +17,38 @@ PUBLIC_UPLOAD = False  # True = anyone can upload their own CSV (session only). 
 TEMPLATE_FILE = "template.csv"
 DEFAULT_FILES = ["Customer_Insights_Dashboard_filled.csv", "Customer Insights Dashboard.csv"]
 
-FEATURES = ["price_volatility", "price_trend_yr", "rain_anomaly_mean", "rain_anomaly_sd", "dist_addis_km"]
+FEATURES = [
+    "price_volatility",
+    "price_trend_yr",
+    "rain_anomaly_mean",
+    "rain_anomaly_sd",
+    "dist_addis_km",
+]
 REQUIRED_BASE = ["market", "product", "region", *FEATURES]
+
+MARKET_AM = {
+    "Example market": "የምሳሌ ገበያ",
+    "Abaala": "አባላ",
+    "Addis Ababa": "አዲስ አበባ",
+    "Adama": "አዳማ",
+    "Bahir Dar": "ባሕር ዳር",
+    "Gondar": "ጎንደር",
+    "Hawassa": "ሐዋሳ",
+    "Mekelle": "መቀሌ",
+    "Dire Dawa": "ድሬ ዳዋ",
+}
+AM_TO_MARKET = {v.strip(): k for k, v in MARKET_AM.items()}
+
+PRODUCT_AM = {
+    "Wheat flour": "የስንዴ ዱቄት",
+    "Maize": "በቆሎ",
+    "Wheat": "ስንዴ",
+    "Teff": "ጤፍ",
+    "Rice": "ሩዝ",
+    "Barley": "ገብስ",
+    "Sorghum": "ማሽላ",
+}
+AM_TO_PRODUCT = {v.strip(): k for k, v in PRODUCT_AM.items()}
 
 GROUP_LABEL = {
     0: "ከአዲስ አበባ ርቀው ያሉ የእህል ገበያዎች (Distant grain markets)",
@@ -61,6 +91,57 @@ st.session_state.setdefault("uploader_nonce", 0)
 
 
 # ---------- Helpers ----------
+def to_english_market(val: str) -> str:
+    s = "" if pd.isna(val) else str(val).strip()
+    if s in MARKET_AM:
+        return s
+    if s in AM_TO_MARKET:
+        return AM_TO_MARKET[s]
+    if "(" in s and ")" in s:
+        inside = s.split("(", 1)[1].split(")", 1)[0].strip()
+        if inside in MARKET_AM:
+            return inside
+        if inside in AM_TO_MARKET:
+            return AM_TO_MARKET[inside]
+    return s
+
+
+def to_english_product(val: str) -> str:
+    s = "" if pd.isna(val) else str(val).strip()
+    if s in PRODUCT_AM:
+        return s
+    if s in AM_TO_PRODUCT:
+        return AM_TO_PRODUCT[s]
+    if "(" in s and ")" in s:
+        inside = s.split("(", 1)[1].split(")", 1)[0].strip()
+        if inside in PRODUCT_AM:
+            return inside
+        if inside in AM_TO_PRODUCT:
+            return AM_TO_PRODUCT[inside]
+    return s
+
+
+def normalize_dataframe_to_english(data: pd.DataFrame) -> pd.DataFrame:
+    data = data.copy()
+    if "market" in data.columns:
+        data["market"] = data["market"].apply(to_english_market)
+    if "product" in data.columns:
+        data["product"] = data["product"].apply(to_english_product)
+    return data
+
+
+def market_label(name: str) -> str:
+    en = to_english_market(name)
+    am = MARKET_AM.get(en)
+    return f"{am} ({en})" if am else en
+
+
+def product_label(name: str) -> str:
+    en = to_english_product(name)
+    am = PRODUCT_AM.get(en)
+    return f"{am} ({en})" if am else en
+
+
 def level_label(v):
     if pd.isna(v):
         return "ያልታወቀ (Unknown)"
@@ -90,7 +171,7 @@ def is_owner():
 
 @st.cache_data(show_spinner=False)
 def load_default(path):
-    return pd.read_csv(path)
+    return normalize_dataframe_to_english(pd.read_csv(path))
 
 
 @st.cache_data(show_spinner=False)
@@ -121,9 +202,9 @@ else:
     st.sidebar.warning("template.csv አልተገኘም (template.csv not found).")
 
 st.sidebar.info(
-    "How to fill the template: keep the header line, add one row per market-product pair, "
-    "replace the example row, use decimals for volatility and rain values. "
-    "No cluster column is needed; groups are calculated automatically."
+    "How to fill the template: keep the header line (market, product, category, region, ...), "
+    "add one row per market-product pair, and use decimals for volatility and rain values. "
+    "Amharic or English market/product names are normalized to English internally."
 )
 
 uploaded_file = None
@@ -148,7 +229,8 @@ is_uploaded_source = False
 
 if uploaded_file is not None:
     try:
-        df = pd.read_csv(uploaded_file)
+        raw_df = pd.read_csv(uploaded_file)
+        df = normalize_dataframe_to_english(raw_df)
         source_label = uploaded_file.name
         is_uploaded_source = True
     except Exception:
@@ -180,19 +262,26 @@ df["group_en"] = df["cluster"].map(lambda c: GROUP_EN.get(c, f"Group {c}"))
 st.sidebar.success(f"ተጭኗል (Loaded): {source_label}")
 
 # ---------- Sidebar: selections ----------
-products = sorted(df["product"].dropna().unique())
-if not products:
+products_en = sorted(df["product"].dropna().unique())
+if not products_en:
     st.error("ምርት የለም (No products in the data).")
     st.stop()
 
-sel_product = st.sidebar.selectbox(
-    "ምርት (Product)", products, index=products.index("Rice") if "Rice" in products else 0
+default_prod = "Wheat flour" if "Wheat flour" in products_en else ("Rice" if "Rice" in products_en else products_en[0])
+sel_product_en = st.sidebar.selectbox(
+    "ምርት (Product)",
+    products_en,
+    index=products_en.index(default_prod),
+    format_func=product_label,
 )
 
-markets_for_prod = sorted(df.loc[df["product"] == sel_product, "market"].dropna().unique())
-default_mkt = "Abaala" if "Abaala" in markets_for_prod else markets_for_prod[0]
-sel_market = st.sidebar.selectbox(
-    "ገበያ (Market)", markets_for_prod, index=markets_for_prod.index(default_mkt)
+markets_en = sorted(df.loc[df["product"] == sel_product_en, "market"].dropna().unique())
+default_mkt = "Abaala" if "Abaala" in markets_en else markets_en[0]
+sel_market_en = st.sidebar.selectbox(
+    "ገበያ (Market)",
+    markets_en,
+    index=markets_en.index(default_mkt),
+    format_func=market_label,
 )
 
 sel_regions = st.sidebar.multiselect(
@@ -258,15 +347,14 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Top upload alert banner (appears immediately when a user uploads a CSV)
 if is_uploaded_source:
     mode_txt = "የባለቤት ሁነታ (Owner mode)" if owner_active else "የሕዝብ ሰቀላ (Session upload)"
     st.markdown(
         f"""
         <div class="top-upload-alert">
             <strong>⚠️ አዲስ ፋይል ተሰቅሏል (File Uploaded):</strong>
-            <code>{html.escape(source_label)}</code> ({len(view_df):,} ረድፎች) — በዚህ session ብቻ ይሠራል፤
-            ለሌሎች ጎብኚዎች አይታይም። [{mode_txt}]
+            <code>{html.escape(source_label)}</code> ({len(view_df):,} ረድፎች) — በውስጥ በእንግሊዝኛ ተስተካክሏል፤
+            በዚህ session ብቻ ይሠራል። [{mode_txt}]
         </div>
         """,
         unsafe_allow_html=True,
@@ -282,7 +370,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# ---------- Active action bar (Buttons + Email popover) ----------
+# ---------- Contact & active buttons ----------
 with st.expander("የመገናኛ መረጃ (Contact details: click to edit)", expanded=False):
     cc1, cc2, cc3 = st.columns(3)
     contact_email = cc1.text_input("ኢሜይል (Email)", value="prome68wube@gmail.com")
@@ -291,15 +379,22 @@ with st.expander("የመገናኛ መረጃ (Contact details: click to edit)", e
 
 act1, act2, act3 = st.columns([1.2, 1.2, 1.6])
 
+sel_market_am = MARKET_AM.get(sel_market_en, sel_market_en)
+sel_product_am = PRODUCT_AM.get(sel_product_en, sel_product_en)
+
 with act1:
     with st.popover("✉️ ኢሜይል ይላኩ (Email)", width="stretch"):
-        st.markdown("**መልዕክት / ኢሜይል ማስገቢያ (Send an email note)**")
+        st.markdown("**መልዕክት / ኢሜይል ማስገቢያ (Amharic UI → English code)**")
         with st.form("email_form", clear_on_submit=True):
             sender_email = st.text_input("የእርስዎ ኢሜይል (Your email)", placeholder="name@example.com")
-            subject = st.text_input("ርዕስ (Subject)", value=f"Market query: {sel_market} - {sel_product}")
-            message = st.text_area("መልዕክት (Message)", height=100, placeholder="ጥያቄዎን ወይም አስተያየትዎን እዚህ ይጻፉ...")
+            market_input = st.text_input("ገበያ በአማርኛ ወይም እንግሊዝኛ (Market)", value=sel_market_am)
+            product_input = st.text_input("ምርት በአማርኛ ወይም እንግሊዝኛ (Product)", value=sel_product_am)
+            subject = st.text_input("ርዕስ (Subject)", value=f"የገበያ ጥያቄ፦ {market_input} - {product_input}")
+            message = st.text_area("መልዕክት (Message)", height=90, placeholder="ጥያቄዎን እዚህ ይጻፉ...")
             submitted = st.form_submit_button("መልዕክት አስቀምጥና አዘጋጅ (Save & Prepare)")
         if submitted:
+            mkt_en_out = to_english_market(market_input)
+            prod_en_out = to_english_product(product_input)
             if not sender_email.strip() or "@" not in sender_email:
                 st.error("እባክዎ ትክክለኛ ኢሜይል ያስገቡ (Enter a valid email address).")
             elif not message.strip():
@@ -308,16 +403,25 @@ with act1:
                 entry = {
                     "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
                     "from": sender_email.strip(),
+                    "market_am": market_input.strip(),
+                    "market_en": mkt_en_out,
+                    "product_am": product_input.strip(),
+                    "product_en": prod_en_out,
                     "subject": subject.strip(),
                     "message": message.strip(),
                 }
                 st.session_state["email_messages"].append(entry)
+                body_text = (
+                    f"From: {sender_email.strip()}\n"
+                    f"Market (EN): {mkt_en_out} | Product (EN): {prod_en_out}\n\n"
+                    f"{message.strip()}"
+                )
                 mailto_url = (
                     f"mailto:{urllib.parse.quote(contact_email)}"
                     f"?subject={urllib.parse.quote(subject.strip())}"
-                    f"&body={urllib.parse.quote(f'From: {sender_email.strip()}\\n\\n{message.strip()}')}"
+                    f"&body={urllib.parse.quote(body_text)}"
                 )
-                st.success("መልዕክቱ በsession ውስጥ ተቀምጧል (Saved in session).")
+                st.success(f"ተቀምጧል — ኮድ: {mkt_en_out} / {prod_en_out}")
                 st.link_button("በኢሜይል መተግበሪያ ክፈት (Open mail client)", mailto_url)
 
 with act2:
@@ -342,7 +446,7 @@ with act3:
         st.caption(f"የተቀመጡ የኢሜይል መልዕክቶች: {len(st.session_state['email_messages'])}")
 
 if st.session_state["email_messages"]:
-    with st.expander(f"የተላኩ/የተቀመጡ የኢሜይል መልዕክቶች ({len(st.session_state['email_messages'])})", expanded=False):
+    with st.expander(f"የተቀመጡ የኢሜይል መልዕክቶች ({len(st.session_state['email_messages'])})", expanded=False):
         st.dataframe(pd.DataFrame(st.session_state["email_messages"]), width="stretch")
 
 # ---------- KPIs ----------
@@ -358,7 +462,7 @@ choice = st.radio(
 
 # ---------- View 1: market condition ----------
 if choice == VIEWS[0]:
-    pair_rows = df[(df["product"] == sel_product) & (df["market"] == sel_market)]
+    pair_rows = df[(df["product"] == sel_product_en) & (df["market"] == sel_market_en)]
     if pair_rows.empty:
         st.info("ለዚህ ምርትና ገበያ መረጃ የለም (No record for this product and market).")
     else:
@@ -367,7 +471,9 @@ if choice == VIEWS[0]:
         sel_label = GROUP_LABEL.get(cl, f"ቡድን {cl}")
         seg_avg = df[df["cluster"] == cl][FEATURES].mean()
 
-        st.subheader(f"{sel_product} በ{sel_market} (in {sel_market})")
+        st.subheader(f"{product_label(sel_product_en)} በ{market_label(sel_market_en)}")
+        if "category" in row and pd.notna(row["category"]):
+            st.caption(f"ምድብ (Category): {row['category']}")
         st.markdown(f"**የገበያ ቡድን (Market group):** {sel_label}")
         st.markdown(
             f'<div class="advice-box"><strong>ምክር (Advice):</strong> {GROUP_ADVICE.get(cl, "")}</div>',
@@ -382,7 +488,9 @@ if choice == VIEWS[0]:
             .encode(
                 x=alt.X("price_volatility:Q", title="የዋጋ ለውጥ (Mean price ups and downs)"),
                 y=alt.Y(
-                    "group_label:N", sort="-x", title=None,
+                    "group_label:N",
+                    sort="-x",
+                    title=None,
                     axis=alt.Axis(labelLimit=600, labelFontSize=12),
                 ),
                 color=alt.condition(
@@ -415,7 +523,6 @@ if choice == VIEWS[0]:
             index=[FEATURE_AM[f] for f in FEATURES],
         )
         st.dataframe(comp, width="stretch")
-        st.caption("ዝርዝር ቁጥር ለማየት «ሙሉ መረጃ» ክፍሉን ይጠቀሙ (For exact numbers, open the All data view).")
 
 # ---------- View 2: analysts ----------
 elif choice == VIEWS[1]:
@@ -429,8 +536,12 @@ elif choice == VIEWS[1]:
         counts = view_df["group_en"].value_counts()
         fig, ax = plt.subplots(figsize=(6, 4))
         ax.pie(
-            counts.values, labels=None, autopct="%1.0f%%", startangle=140,
-            colors=PALETTE[: len(counts)], wedgeprops=dict(width=0.45, edgecolor="white"),
+            counts.values,
+            labels=None,
+            autopct="%1.0f%%",
+            startangle=140,
+            colors=PALETTE[: len(counts)],
+            wedgeprops=dict(width=0.45, edgecolor="white"),
         )
         ax.legend(counts.index, loc="center left", bbox_to_anchor=(1, 0.5), fontsize=7)
         ax.set_title("Share of market-product pairs by group")
@@ -440,8 +551,12 @@ elif choice == VIEWS[1]:
         fig, ax = plt.subplots(figsize=(6, 4))
         for idx, (g_name, g) in enumerate(view_df.groupby("group_en")):
             ax.scatter(
-                g["dist_addis_km"], g["price_volatility"], label=g_name,
-                alpha=0.75, s=28, color=PALETTE[idx % len(PALETTE)],
+                g["dist_addis_km"],
+                g["price_volatility"],
+                label=g_name,
+                alpha=0.75,
+                s=28,
+                color=PALETTE[idx % len(PALETTE)],
             )
         ax.set_xlabel("Distance from Addis Ababa (km)")
         ax.set_ylabel("Mean price volatility")
