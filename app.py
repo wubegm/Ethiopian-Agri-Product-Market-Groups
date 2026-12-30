@@ -14,7 +14,7 @@ from sklearn.preprocessing import StandardScaler
 st.set_page_config(page_title="የገበያ ቡድኖች | Market Groups", layout="wide")
 
 # ---------- Settings ----------
-PUBLIC_UPLOAD = False
+PUBLIC_UPLOAD = True
 TEMPLATE_FILE = "template.csv"
 DEFAULT_FILES = [
     "Ethiopia Agricultural Products Market data.csv",
@@ -256,9 +256,13 @@ VIEWS = [
 
 st.session_state.setdefault("owner", False)
 st.session_state.setdefault("owner_pwd_nonce", 0)
+st.session_state.setdefault("owner_auth_error", "")
 st.session_state.setdefault("email_messages", [])
 st.session_state.setdefault("email_replies", {})
+st.session_state.setdefault("email_read_ids", set())
 st.session_state.setdefault("uploader_nonce", 0)
+st.session_state.setdefault("user_upload_data", None)
+st.session_state.setdefault("user_upload_name", "")
 
 # ---------- Light Theme CSS + Notification CSS ----------
 st.markdown(
@@ -339,6 +343,15 @@ st.markdown(
             padding: 0.95rem 1.2rem;
             margin: 0.65rem 0 1rem 0;
             color: #13311f !important;
+        }
+        .owner-alert-card {
+            background: #fff7ed !important;
+            border: 1px solid #fdba74;
+            border-left: 5px solid #dc2626;
+            border-radius: 12px;
+            padding: 0.9rem 1.2rem;
+            margin: 0.65rem 0 1rem 0;
+            color: #7c2d12 !important;
         }
         div[data-testid="stMetric"] {
             background: #ffffff !important;
@@ -558,7 +571,7 @@ def level_label(v):
 
 def get_owner_password():
     try:
-        return st.secrets["OWNER_PASSWORD"]
+        return str(st.secrets["OWNER_PASSWORD"])
     except Exception:
         return ""
 
@@ -566,6 +579,7 @@ def get_owner_password():
 def logout_owner():
     st.session_state["owner"] = False
     st.session_state["owner_pwd_nonce"] += 1
+    st.session_state["owner_auth_error"] = ""
     st.session_state["uploader_nonce"] += 1
     st.rerun()
 
@@ -578,12 +592,24 @@ def render_owner_auth():
         return True
 
     pwd_key = f"owner_pwd_input_{st.session_state['owner_pwd_nonce']}"
-    pwd = st.sidebar.text_input("Owner password", type="password", key=pwd_key)
-    expected = get_owner_password()
-    if pwd and expected and pwd == expected:
-        st.session_state["owner"] = True
-        st.session_state["owner_pwd_nonce"] += 1
-        st.rerun()
+    with st.sidebar.form("owner_login_form", clear_on_submit=False):
+        pwd = st.text_input("Owner password", type="password", key=pwd_key)
+        login_clicked = st.form_submit_button("ግባ (Login)", width="stretch")
+
+    if login_clicked:
+        expected = get_owner_password()
+        if not expected:
+            st.session_state["owner_auth_error"] = "OWNER_PASSWORD በ st.secrets ላይ አልተዋቀረም።"
+        elif pwd == expected:
+            st.session_state["owner"] = True
+            st.session_state["owner_auth_error"] = ""
+            st.session_state["owner_pwd_nonce"] += 1
+            st.rerun()
+        else:
+            st.session_state["owner_auth_error"] = "የተሳሳተ የይለፍ ቃል (Invalid password)."
+
+    if st.session_state.get("owner_auth_error"):
+        st.sidebar.error(st.session_state["owner_auth_error"])
     return False
 
 
@@ -638,6 +664,8 @@ if PUBLIC_UPLOAD or owner_active:
     )
     if uploaded_file is not None and st.sidebar.button("ፋይል አጽዳ (Clear upload)"):
         st.session_state["uploader_nonce"] += 1
+        st.session_state["user_upload_data"] = None
+        st.session_state["user_upload_name"] = ""
         st.rerun()
 
 df, source_label, is_uploaded_source = None, None, False
@@ -648,6 +676,10 @@ if uploaded_file is not None:
         is_uploaded_source = True
     except Exception:
         st.sidebar.error("ፋይሉን ማንበብ አልተቻለም (Could not read the file).")
+elif st.session_state.get("user_upload_data") is not None:
+    df = st.session_state["user_upload_data"].copy()
+    source_label = st.session_state.get("user_upload_name") or "uploaded.csv"
+    is_uploaded_source = True
 else:
     for name in DEFAULT_FILES:
         if os.path.exists(name):
@@ -681,15 +713,18 @@ view_df = df[df["region"].isin(sel_regions)] if sel_regions else df
 
 # ---------- Permanent Top-Right Email Notification ----------
 msg_list = st.session_state.get("email_messages", [])
+read_ids = st.session_state.get("email_read_ids", set())
 msg_count = len(msg_list)
+unread_count = sum(1 for m in msg_list if m.get("id") not in read_ids)
+badge_count = unread_count if owner_active else msg_count
 
 if msg_count > 0:
     latest = msg_list[-1]
     raw_msg = latest.get("message", "")
     preview = html.escape(raw_msg[:38] + ("..." if len(raw_msg) > 38 else ""))
     sender = html.escape(latest.get("from", ""))
-    pill_class = "notif-pill alert"
-    pill_text = f"ኢሜል ኖቲፊኬሽን: {preview}"
+    pill_class = "notif-pill alert" if (unread_count > 0 or not owner_active) else "notif-pill idle"
+    pill_text = f"ኢሜል ኖቲፊኬሽን: {preview}" if not owner_active else f"የባለቤት ኖቲፊኬሽን ({unread_count} ያልታየ)"
     title_txt = f"From: {sender} — {html.escape(raw_msg)}"
 else:
     pill_class = "notif-pill idle"
@@ -701,7 +736,7 @@ st.markdown(
     <div class="notif-bar-fixed" title="{title_txt}">
         <div class="{pill_class}">
             <span>✉️ {pill_text}</span>
-            <span class="notif-count">{msg_count}</span>
+            <span class="notif-count">{badge_count}</span>
         </div>
     </div>
     """,
@@ -726,6 +761,33 @@ st.markdown(
 
 if is_uploaded_source:
     st.warning(f"⚠️ ፋይል ተሰቅሏል: {source_label} ({len(view_df):,} ረድፎች — በዚህ session ብቻ)")
+
+# ---------- Users CSV Upload Section ----------
+with st.expander("📤 CSV ፋይል ይጫኑ (Upload CSV - Users)", expanded=False):
+    user_csv = st.file_uploader(
+        "የገበያ CSV ፋይል ይምረጡ",
+        type="csv",
+        key=f"users_csv_uploader_{st.session_state['uploader_nonce']}",
+    )
+    u_col1, u_col2 = st.columns([1.4, 1])
+    if u_col1.button("⬆️ ፋይሉን አስገባ (Upload CSV)", key="users_upload_btn", width="stretch"):
+        if user_csv is None:
+            st.error("እባክዎ መጀመሪያ CSV ፋይል ይምረጡ።")
+        else:
+            try:
+                parsed_user_df = adapt_and_normalize(pd.read_csv(user_csv))
+                st.session_state["user_upload_data"] = parsed_user_df
+                st.session_state["user_upload_name"] = user_csv.name
+                st.success(f"ተጭኗል: {user_csv.name}")
+                st.rerun()
+            except Exception:
+                st.error("ፋይሉን ማንበብ አልተቻለም (Could not parse CSV).")
+    if st.session_state.get("user_upload_data") is not None:
+        if u_col2.button("🗑️ አጽዳ (Clear)", key="users_clear_btn", width="stretch"):
+            st.session_state["user_upload_data"] = None
+            st.session_state["user_upload_name"] = ""
+            st.session_state["uploader_nonce"] += 1
+            st.rerun()
 
 with st.expander("የመገናኛ መረጃ (Contact details)", expanded=False):
     cc1, cc2, cc3 = st.columns(3)
@@ -813,41 +875,75 @@ with act2:
 with act3:
     if is_uploaded_source and st.button("🔄 ወደ ነባሪ ዳታ ተመለስ", width="stretch"):
         st.session_state["uploader_nonce"] += 1
+        st.session_state["user_upload_data"] = None
+        st.session_state["user_upload_name"] = ""
         st.rerun()
 
-# Owner-only inbox and reply box
-if owner_active and st.session_state["email_messages"]:
-    with st.expander(f"📥 የገቡ የኢሜይል መልዕክቶችና መልስ መስጫ ({len(st.session_state['email_messages'])})", expanded=False):
-        for item in reversed(st.session_state["email_messages"]):
-            mid = item["id"]
-            st.markdown(
-                f"**#{mid} | ከ:** `{html.escape(item['from'])}` — *{html.escape(item['time'])}*  \n"
-                f"**ገበያ/ምርት:** {html.escape(item['market_am'])} ({html.escape(item['market_en'])}) / "
-                f"{html.escape(item['product_am'])} ({html.escape(item['product_en'])})  \n"
-                f"**ርዕስ:** {html.escape(item['subject'])}  \n"
-                f"**መልዕክት:** {html.escape(item['message'])}"
-            )
-            reply_key = f"reply_text_{mid}"
-            reply_text = st.text_area("መልስ ይጻፉ (Reply)", key=reply_key, height=70)
-            r_col1, r_col2 = st.columns([1, 1.5])
-            if r_col1.button("መልስ አስቀምጥ", key=f"save_reply_{mid}"):
-                st.session_state["email_replies"][mid] = {
-                    "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                    "reply": reply_text.strip(),
-                }
-                st.success("መልስ ተቀምጧል።")
-            reply_mailto = (
-                f"mailto:{urllib.parse.quote(item['from'])}"
-                f"?subject={urllib.parse.quote('Re: ' + item['subject'])}"
-                f"&body={urllib.parse.quote(reply_text.strip())}"
-            )
-            r_col2.link_button("በኢሜይል መልስ ላክ", reply_mailto)
-            if mid in st.session_state["email_replies"]:
-                st.caption(
-                    f"የተቀመጠ መልስ ({st.session_state['email_replies'][mid]['time']}): "
-                    f"{st.session_state['email_replies'][mid]['reply']}"
+# Owner-only notification banner, inbox, and reply box
+if owner_active:
+    if msg_count > 0:
+        latest_owner = msg_list[-1]
+        st.markdown(
+            f'<div class="owner-alert-card">'
+            f'<strong>📬 የባለቤት የኢሜይል ማሳወቂያ:</strong> '
+            f'{msg_count} መልዕክት ({unread_count} ያልታየ) — የመጨረሻው ከ '
+            f'<code>{html.escape(latest_owner["from"])}</code>: '
+            f'{html.escape(latest_owner["subject"])}'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+        with st.expander(
+            f"📥 የገቡ የኢሜይል መልዕክቶችና መልስ መስጫ ({msg_count} | {unread_count} unread)",
+            expanded=unread_count > 0,
+        ):
+            ctrl1, ctrl2 = st.columns([1, 1])
+            if ctrl1.button("ሁሉንም እንደተነበበ ምልክት አድርግ", key="mark_all_read_btn", width="stretch"):
+                st.session_state["email_read_ids"] = {m["id"] for m in st.session_state["email_messages"]}
+                st.rerun()
+            if ctrl2.button("ሁሉንም መልዕክቶች አጽዳ", key="clear_all_emails_btn", width="stretch"):
+                st.session_state["email_messages"] = []
+                st.session_state["email_replies"] = {}
+                st.session_state["email_read_ids"] = set()
+                st.rerun()
+
+            for item in reversed(st.session_state["email_messages"]):
+                mid = item["id"]
+                is_unread = mid not in st.session_state["email_read_ids"]
+                status_badge = "🔴 NEW" if is_unread else "✅ Read"
+                st.markdown(
+                    f"**#{mid} [{status_badge}] | ከ:** `{html.escape(item['from'])}` — *{html.escape(item['time'])}*  \n"
+                    f"**ገበያ/ምርት:** {html.escape(item['market_am'])} ({html.escape(item['market_en'])}) / "
+                    f"{html.escape(item['product_am'])} ({html.escape(item['product_en'])})  \n"
+                    f"**ርዕስ:** {html.escape(item['subject'])}  \n"
+                    f"**መልዕክት:** {html.escape(item['message'])}"
                 )
-            st.divider()
+                reply_key = f"reply_text_{mid}"
+                reply_text = st.text_area("መልስ ይጻፉ (Reply)", key=reply_key, height=70)
+                r_col1, r_col2, r_col3 = st.columns([1, 1.4, 1])
+                if r_col1.button("መልስ አስቀምጥ", key=f"save_reply_{mid}"):
+                    st.session_state["email_replies"][mid] = {
+                        "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                        "reply": reply_text.strip(),
+                    }
+                    st.session_state["email_read_ids"].add(mid)
+                    st.success("መልስ ተቀምጧል።")
+                reply_mailto = (
+                    f"mailto:{urllib.parse.quote(item['from'])}"
+                    f"?subject={urllib.parse.quote('Re: ' + item['subject'])}"
+                    f"&body={urllib.parse.quote(reply_text.strip())}"
+                )
+                r_col2.link_button("በኢሜይል መልስ ላክ", reply_mailto)
+                if r_col3.button("ተነቧል", key=f"mark_read_{mid}"):
+                    st.session_state["email_read_ids"].add(mid)
+                    st.rerun()
+                if mid in st.session_state["email_replies"]:
+                    st.caption(
+                        f"የተቀመጠ መልስ ({st.session_state['email_replies'][mid]['time']}): "
+                        f"{st.session_state['email_replies'][mid]['reply']}"
+                    )
+                st.divider()
+    else:
+        st.info("📭 አዲስ የኢሜይል መልዕክት የለም (Owner inbox is empty).")
 
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("ጥምረቶች", f"{len(view_df):,}")
