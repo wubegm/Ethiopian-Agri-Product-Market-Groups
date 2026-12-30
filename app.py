@@ -788,7 +788,6 @@ mailto_href = (
     f"?subject={urllib.parse.quote(reply_subject)}"
     f"&body={urllib.parse.quote(reply_text or '')}"
 )
-
             b1, b2, b3 = st.columns([1.5, 1.1, 0.8])
             send_label = "መልስ አስቀምጥና ላክ (Resend)" if resend_ready else "መልስ አስቀምጥ (Resend key missing)"
             if b1.button(send_label, key=f"send_reply_{mid}", width="stretch"):
