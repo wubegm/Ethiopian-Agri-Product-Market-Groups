@@ -267,3 +267,7 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+st.sidebar.info(
+    "How to fill the template: keep the header line, add one row per market-product pair, "
+    "replace the example row, use decimals for volatility and rain values, and do not add a cluster column."
+)
