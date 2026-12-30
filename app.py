@@ -255,6 +255,28 @@ VIEWS = [
 ]
 
 st.session_state.setdefault("email_messages", [])
+# ---------- Top-Right Red Email Notification ----------
+msg_list = st.session_state.get("email_messages", [])
+msg_count = len(msg_list)
+
+if msg_count > 0:
+    latest = msg_list[-1]
+    preview_text = html.escape(latest.get("message", "")[:45])
+    if len(latest.get("message", "")) > 45:
+        preview_text += "..."
+    sender_short = html.escape(latest.get("from", ""))
+    st.markdown(
+        f"""
+        <div class="email-notif-container" title="From: {sender_short} — {html.escape(latest.get('message', ''))}">
+            <div class="email-notif-badge">
+                <span>✉️ {preview_text}</span>
+                <span class="email-notif-count">{msg_count}</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    #email notification
 st.session_state.setdefault("uploader_nonce", 0)
 
 # ---------- Light Theme CSS (Prevents black page/containers) ----------
@@ -420,6 +442,43 @@ st.markdown(
         [data-testid="stPopover"] > button:hover svg {
             color: #ffffff !important;
             fill: #ffffff !important;
+        }
+                /* Fixed red email notification badge at top-right */
+        .email-notif-container {
+            position: fixed;
+            top: 4.2rem;
+            right: 1.5rem;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .email-notif-badge {
+            background-color: #dc2626 !important;
+            color: #ffffff !important;
+            padding: 0.45rem 0.9rem;
+            border-radius: 999px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
+            border: 2px solid #ffffff;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            animation: pulseRed 2s infinite;
+        }
+        .email-notif-count {
+            background-color: #ffffff;
+            color: #dc2626;
+            border-radius: 999px;
+            padding: 0.05rem 0.48rem;
+            font-size: 0.8rem;
+            font-weight: 800;
+        }
+        @keyframes pulseRed {
+            0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.5); }
+            70% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
         }
     </style>
     """,
