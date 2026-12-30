@@ -260,6 +260,7 @@ st.session_state.setdefault("owner_auth_error", "")
 st.session_state.setdefault("email_messages", [])
 st.session_state.setdefault("email_replies", {})
 st.session_state.setdefault("email_read_ids", set())
+st.session_state.setdefault("last_email_sent_notice", None)
 st.session_state.setdefault("uploader_nonce", 0)
 st.session_state.setdefault("user_upload_data", None)
 st.session_state.setdefault("user_upload_name", "")
@@ -439,7 +440,7 @@ st.markdown(
             fill: #ffffff !important;
         }
 
-        /* Fixed top-right email notification pill */
+        /* Fixed top-right email notification pill (owner only) */
         .notif-bar-fixed {
             position: fixed;
             top: 3.4rem;
@@ -586,7 +587,7 @@ def logout_owner():
 
 def render_owner_auth():
     if st.session_state.get("owner"):
-        st.sidebar.success("የባለቤት ገጽ(Owner Page)")
+        st.sidebar.success("የባለቤት ሁነታ (Owner mode)")
         if st.sidebar.button("ውጣ (Logout)", key="logout_owner_btn"):
             logout_owner()
         return True
@@ -656,27 +657,10 @@ def render_template_download():
 st.sidebar.header("ፋይል (File)")
 st.sidebar.caption("ቴምፕሌት ለማውረድ በዋናው ገጽ ላይ ያለውን «ቴምፕሌት አውርድ» በተን ይጠቀሙ።")
 
-uploaded_file = None
 owner_active = render_owner_auth()
-if PUBLIC_UPLOAD or owner_active:
-    uploaded_file = st.sidebar.file_uploader(
-        "Upload CSV", type="csv", key=f"csv_uploader_{st.session_state['uploader_nonce']}"
-    )
-    if uploaded_file is not None and st.sidebar.button("ፋይል አጽዳ (Clear upload)"):
-        st.session_state["uploader_nonce"] += 1
-        st.session_state["user_upload_data"] = None
-        st.session_state["user_upload_name"] = ""
-        st.rerun()
 
 df, source_label, is_uploaded_source = None, None, False
-if uploaded_file is not None:
-    try:
-        df = adapt_and_normalize(pd.read_csv(uploaded_file))
-        source_label = uploaded_file.name
-        is_uploaded_source = True
-    except Exception:
-        st.sidebar.error("ፋይሉን ማንበብ አልተቻለም (Could not read the file).")
-elif st.session_state.get("user_upload_data") is not None:
+if PUBLIC_UPLOAD and st.session_state.get("user_upload_data") is not None:
     df = st.session_state["user_upload_data"].copy()
     source_label = st.session_state.get("user_upload_name") or "uploaded.csv"
     is_uploaded_source = True
@@ -711,37 +695,37 @@ sel_market_en = st.sidebar.selectbox("ገበያ (Market)", markets_en, format_fu
 sel_regions = st.sidebar.multiselect("ክልል (Region, optional)", sorted(df["region"].dropna().unique()))
 view_df = df[df["region"].isin(sel_regions)] if sel_regions else df
 
-# ---------- Permanent Top-Right Email Notification ----------
+# ---------- Owner-Only Fixed Top-Right Email Notification ----------
 msg_list = st.session_state.get("email_messages", [])
 read_ids = st.session_state.get("email_read_ids", set())
 msg_count = len(msg_list)
 unread_count = sum(1 for m in msg_list if m.get("id") not in read_ids)
-badge_count = unread_count if owner_active else msg_count
 
-if msg_count > 0:
-    latest = msg_list[-1]
-    raw_msg = latest.get("message", "")
-    preview = html.escape(raw_msg[:38] + ("..." if len(raw_msg) > 38 else ""))
-    sender = html.escape(latest.get("from", ""))
-    pill_class = "notif-pill alert" if (unread_count > 0 or not owner_active) else "notif-pill idle"
-    pill_text = f"ኢሜል ኖቲፊኬሽን: {preview}" if not owner_active else f"የባለቤት ኖቲፊኬሽን ({unread_count} ያልታየ)"
-    title_txt = f"From: {sender} — {html.escape(raw_msg)}"
-else:
-    pill_class = "notif-pill idle"
-    pill_text = "ኢሜል ኖቲፊኬሽን(Email Notification)"
-    title_txt = "አዲስ የኢሜይል መልዕክት የለም"
+if owner_active:
+    if unread_count > 0:
+        latest = msg_list[-1]
+        raw_msg = latest.get("message", "")
+        preview = html.escape(raw_msg[:38] + ("..." if len(raw_msg) > 38 else ""))
+        sender = html.escape(latest.get("from", ""))
+        pill_class = "notif-pill alert"
+        pill_text = f"የባለቤት ኖቲፊኬሽን: {preview}"
+        title_txt = f"Unread ({unread_count}) — From: {sender}: {html.escape(raw_msg)}"
+    else:
+        pill_class = "notif-pill idle"
+        pill_text = "ኢሜል ኖቲፊኬሽን (All read)"
+        title_txt = f"Total messages: {msg_count}, Unread: 0"
 
-st.markdown(
-    f"""
-    <div class="notif-bar-fixed" title="{title_txt}">
-        <div class="{pill_class}">
-            <span>✉️ {pill_text}</span>
-            <span class="notif-count">{badge_count}</span>
+    st.markdown(
+        f"""
+        <div class="notif-bar-fixed" title="{title_txt}">
+            <div class="{pill_class}">
+                <span>✉️ {pill_text}</span>
+                <span class="notif-count">{unread_count}</span>
+            </div>
         </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+        """,
+        unsafe_allow_html=True,
+    )
 
 # ---------- Header & Upload Alert ----------
 st.markdown(
@@ -759,35 +743,50 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-if is_uploaded_source:
+# Persistent "Email sent" confirmation for the user/sender page
+sent_notice = st.session_state.get("last_email_sent_notice")
+if not owner_active and sent_notice:
+    n_col1, n_col2 = st.columns([5, 1])
+    n_col1.success(
+        f"✅ Email sent! መልዕክትዎ ለባለቤቱ ተልኳል ({sent_notice['time']}) — "
+        f"ርዕስ: {sent_notice['subject']}"
+    )
+    if sent_notice.get("mailto_url"):
+        st.link_button("በኢሜይል መተግበሪያ ክፈት (Open Mail App)", sent_notice["mailto_url"])
+    if n_col2.button("ዝጋ", key="dismiss_sent_notice_btn", width="stretch"):
+        st.session_state["last_email_sent_notice"] = None
+        st.rerun()
+
+if is_uploaded_source and not owner_active:
     st.warning(f"⚠️ ፋይል ተሰቅሏል: {source_label} ({len(view_df):,} ረድፎች — በዚህ session ብቻ)")
 
-# ---------- Users CSV Upload Section ----------
-with st.expander("📤 ፋይል ይጫኑ (Upload file)", expanded=False):
-    user_csv = st.file_uploader(
-        "የገበያ ፋይል ይምረጡ",
-        type="csv",
-        key=f"users_csv_uploader_{st.session_state['uploader_nonce']}",
-    )
-    u_col1, u_col2 = st.columns([1.4, 1])
-    if u_col1.button("⬆️ ፋይሉን አስገባ (Upload CSV)", key="users_upload_btn", width="stretch"):
-        if user_csv is None:
-            st.error("እባክዎ መጀመሪያ ፋይል ይምረጡ።")
-        else:
-            try:
-                parsed_user_df = adapt_and_normalize(pd.read_csv(user_csv))
-                st.session_state["user_upload_data"] = parsed_user_df
-                st.session_state["user_upload_name"] = user_csv.name
-                st.success(f"ተጭኗል: {user_csv.name}")
+# ---------- User-Only CSV Upload Section (hidden in Owner mode) ----------
+if PUBLIC_UPLOAD and not owner_active:
+    with st.expander("📤 CSV ፋይል ይጫኑ (Upload CSV - Users)", expanded=False):
+        user_csv = st.file_uploader(
+            "የገበያ CSV ፋይል ይምረጡ",
+            type="csv",
+            key=f"users_csv_uploader_{st.session_state['uploader_nonce']}",
+        )
+        u_col1, u_col2 = st.columns([1.4, 1])
+        if u_col1.button("⬆️ ፋይሉን አስገባ (Upload CSV)", key="users_upload_btn", width="stretch"):
+            if user_csv is None:
+                st.error("እባክዎ መጀመሪያ CSV ፋይል ይምረጡ።")
+            else:
+                try:
+                    parsed_user_df = adapt_and_normalize(pd.read_csv(user_csv))
+                    st.session_state["user_upload_data"] = parsed_user_df
+                    st.session_state["user_upload_name"] = user_csv.name
+                    st.success(f"ተጭኗል: {user_csv.name}")
+                    st.rerun()
+                except Exception:
+                    st.error("ፋይሉን ማንበብ አልተቻለም (Could not parse CSV).")
+        if st.session_state.get("user_upload_data") is not None:
+            if u_col2.button("🗑️ አጽዳ (Clear)", key="users_clear_btn", width="stretch"):
+                st.session_state["user_upload_data"] = None
+                st.session_state["user_upload_name"] = ""
+                st.session_state["uploader_nonce"] += 1
                 st.rerun()
-            except Exception:
-                st.error("ፋይሉን ማንበብ አልተቻለም (Could not parse CSV).")
-    if st.session_state.get("user_upload_data") is not None:
-        if u_col2.button("🗑️ አጽዳ (Clear)", key="users_clear_btn", width="stretch"):
-            st.session_state["user_upload_data"] = None
-            st.session_state["user_upload_name"] = ""
-            st.session_state["uploader_nonce"] += 1
-            st.rerun()
 
 with st.expander("የመገናኛ መረጃ (Contact details)", expanded=False):
     cc1, cc2, cc3 = st.columns(3)
@@ -830,11 +829,19 @@ with act1:
 
             subject = st.text_input("ርዕስ", value=f"የገበያ ጥያቄ፦ {market_custom} - {product_custom}")
             message = st.text_area("መልዕክት", height=90, placeholder="ጥያቄዎን እዚህ ይጻፉ...")
-            submitted = st.form_submit_button("መልዕክቱን ይላኩ")
+            submitted = st.form_submit_button("አስቀምጥና አዘጋጅ")
 
         if submitted:
-            chosen_market = market_custom.strip() if (market_choice == "__custom__" or market_custom.strip()) else market_choice
-            chosen_product = product_custom.strip() if (product_choice == "__custom__" or product_custom.strip()) else product_choice
+            chosen_market = (
+                market_custom.strip()
+                if (market_choice == "__custom__" or market_custom.strip())
+                else market_choice
+            )
+            chosen_product = (
+                product_custom.strip()
+                if (product_choice == "__custom__" or product_custom.strip())
+                else product_choice
+            )
             mkt_en_out = to_english_market(chosen_market)
             prod_en_out = to_english_product(chosen_product)
 
@@ -843,10 +850,12 @@ with act1:
             elif not message.strip():
                 st.error("መልዕክት ያስገቡ።")
             else:
-                msg_id = len(st.session_state["email_messages"]) + 1
+                existing_ids = [m.get("id", 0) for m in st.session_state["email_messages"]]
+                msg_id = (max(existing_ids) + 1) if existing_ids else 1
+                now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
                 st.session_state["email_messages"].append({
                     "id": msg_id,
-                    "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                    "time": now_str,
                     "from": sender_email.strip(),
                     "market_am": chosen_market,
                     "market_en": mkt_en_out,
@@ -855,7 +864,6 @@ with act1:
                     "subject": subject.strip(),
                     "message": message.strip(),
                 })
-                st.toast(f"አዲስ የኢሜይል መልዕክት ተቀምጧል ({sender_email.strip()})", icon="✉️")
                 body_text = (
                     f"From: {sender_email.strip()}\nMarket (EN): {mkt_en_out}\n"
                     f"Product (EN): {prod_en_out}\n\n{message.strip()}"
@@ -865,15 +873,18 @@ with act1:
                     f"?subject={urllib.parse.quote(subject.strip())}"
                     f"&body={urllib.parse.quote(body_text)}"
                 )
-                st.success("መልዕክትዎ ተልኳል/ተቀምጧል። (ለባለቤቱ በገባ ጊዜ ይታያል።)")
-                st.link_button("በኢሜይል መተግበሪያ ክፈት", mailto_url)
+                st.session_state["last_email_sent_notice"] = {
+                    "time": now_str,
+                    "subject": subject.strip(),
+                    "mailto_url": mailto_url,
+                }
                 st.rerun()
 
 with act2:
     render_template_download()
 
 with act3:
-    if is_uploaded_source and st.button("🔄 ወደ ነባሪ ዳታ ተመለስ", width="stretch"):
+    if is_uploaded_source and not owner_active and st.button("🔄 ወደ ነባሪ ዳታ ተመለስ", width="stretch"):
         st.session_state["uploader_nonce"] += 1
         st.session_state["user_upload_data"] = None
         st.session_state["user_upload_name"] = ""
@@ -883,15 +894,16 @@ with act3:
 if owner_active:
     if msg_count > 0:
         latest_owner = msg_list[-1]
-        st.markdown(
-            f'<div class="owner-alert-card">'
-            f'<strong>📬 የባለቤት የኢሜይል ማሳወቂያ:</strong> '
-            f'{msg_count} መልዕክት ({unread_count} ያልታየ) — የመጨረሻው ከ '
-            f'<code>{html.escape(latest_owner["from"])}</code>: '
-            f'{html.escape(latest_owner["subject"])}'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
+        if unread_count > 0:
+            st.markdown(
+                f'<div class="owner-alert-card">'
+                f'<strong>🔴 የባለቤት የኢሜይል ማሳወቂያ (Email sent alert):</strong> '
+                f'{unread_count} ያልታየ መልዕክት (ጠቅላላ {msg_count}) — የመጨረሻው ከ '
+                f'<code>{html.escape(latest_owner["from"])}</code>: '
+                f'{html.escape(latest_owner["subject"])}'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
         with st.expander(
             f"📥 የገቡ የኢሜይል መልዕክቶችና መልስ መስጫ ({msg_count} | {unread_count} unread)",
             expanded=unread_count > 0,
