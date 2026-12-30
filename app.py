@@ -16,7 +16,6 @@ from sklearn.preprocessing import StandardScaler
 
 st.set_page_config(page_title="የገበያ ቡድኖች | Market Groups", layout="wide")
 
-# ---------- Settings ----------
 PUBLIC_UPLOAD = True
 TEMPLATE_FILE = "template.csv"
 DB_FILE = os.environ.get("INBOX_DB_FILE", "inbox_store.db")
@@ -34,7 +33,6 @@ FEATURES = [
     "dist_addis_km",
 ]
 REQUIRED_BASE = ["market", "product", "region"]
-
 MISSING_TOKENS = {"", "xx", "xxx", "na", "n/a", "null", "none", "-", "?", "nan"}
 
 MARKET_DIST_KM = {
@@ -59,190 +57,29 @@ TEMPLATE_SAMPLE_CSV = (
     "Mekele,Teff (white),Tigray,,XX,,,,\n"
 )
 
-REGION_AM = {
-    "Afar": "አፋር",
-    "Amhara": "አማራ",
-    "B. Gumuz": "ቤንሻንጉል ጉሙዝ",
-    "Dire Dawa": "ድሬ ዳዋ",
-    "Gambela": "ጋምቤላ",
-    "Harari": "ሐረሪ",
-    "Oromia": "ኦሮሚያ",
-    "SNNPR": "ደቡብ ብ/ብ/ሕ (SNNPR)",
-    "Somali": "ሶማሌ",
-    "Tigray": "ትግራይ",
-}
-
-CATEGORY_AM = {
-    "cereals and tubers": "እህሎችና ሥር-አገዳዎች",
-    "meat, fish and eggs": "ሥጋ፣ ዓሳና እንቁላል",
-    "milk and dairy": "ወተትና የወተት ተዋጽኦ",
-    "miscellaneous food": "ሌሎች የምግብ ምርቶች",
-    "oil and fats": "ዘይትና ቅባቶች",
-    "pulses and nuts": "ጥራጥሬና ለውዝ",
-    "vegetables and fruits": "አትክልትና ፍራፍሬ",
-}
-
 PRODUCT_AM = {
-    "Avocados": "አቮካዶ",
     "Bananas": "ሙዝ",
-    "Barley": "ገብስ",
-    "Beans": "ባቄላ",
-    "Beans (fava)": "ባቄላ (አተር/ቦሎቄ)",
-    "Beans (haricot)": "አደንጓሬ",
-    "Beans (kidney)": "ኪድኒ ቦሎቄ",
-    "Beetroots": "ቀይ ሥር",
-    "Cabbage": "ጥቅል ጎመን",
-    "Carrots": "ካሮት",
-    "Chickpeas": "ሽንብራ",
-    "Coffee": "ቡና",
-    "Eggs": "እንቁላል",
-    "Groundnuts": "ለውዝ",
-    "Guava": "ጓቫ",
-    "Kale": "ጎመን",
-    "Lentils": "ምስር",
-    "Lettuce": "ሰላጣ",
-    "Lin seed": "ተልባ",
-    "Livestock (Goat)": "ፍየል",
-    "Livestock (Sheep)": "በግ",
-    "Livestock (bull)": "ኮርማ",
-    "Livestock (camel)": "ግመል",
-    "Livestock (cattle)": "ከብት",
-    "Livestock (ox)": "በሬ",
     "Maize (white)": "ነጭ በቆሎ",
-    "Mangoes": "ማንጎ",
-    "Milk": "ወተት",
-    "Milk (camel)": "የግመል ወተት",
-    "Oat": "አጃ",
-    "Oil (palm)": "የዘንባባ ዘይት",
-    "Oil (vegetable)": "የአትክልት ዘይት",
-    "Onions": "ሽንኩርት",
-    "Oranges": "ብርቱካን",
-    "Papaya": "ፓፓያ",
-    "Pasta": "ፓስታ",
-    "Pasta (macaroni)": "ማካሮኒ",
-    "Pasta (spaghetti)": "ስፓጌቲ",
-    "Peas": "አተር",
-    "Peas (split, dry)": "ክክ አተር",
-    "Peppers (green)": "አረንጓዴ ቃሪያ",
-    "Potatoes": "ድንች",
-    "Rice": "ሩዝ",
-    "Salt": "ጨው",
-    "Sesame": "ሰሊጥ",
-    "Sorghum (red)": "ቀይ ማሽላ",
-    "Sorghum (white)": "ነጭ ማሽላ",
-    "Soybeans": "አኩሪ አተር",
-    "Sugar": "ስኳር",
-    "Sweet potatoes": "ስኳር ድንች",
-    "Swiss chard": "ቆስጣ",
-    "Teff (mixed)": "ሰርገኛ ጤፍ",
+    "Coffee": "ቡና",
     "Teff (white)": "ነጭ ጤፍ",
-    "Tomatoes": "ቲማቲም",
     "Wheat": "ስንዴ",
-    "Wheat (food aid)": "ስንዴ (እርዳታ)",
-    "Wheat (white)": "ነጭ ስንዴ",
-    "Wheat flour": "የስንዴ ዱቄት",
+    "Barley": "ገብስ",
+    "Onions": "ሽንኩርት",
+    "Tomatoes": "ቲማቲም",
+    "Potatoes": "ድንች",
 }
-
 MARKET_AM = {
-    "Abaala": "አባላ",
     "Abi Adi": "ዓቢይ ዓዲ",
-    "Abomsa": "አቦምሳ",
-    "Adighageray": "ዓዲ ገረይ",
-    "Adigrat": "ዓዲግራት",
-    "Adiha (Ayder Sub City)": "ዓዲ ሃ (ዓይደር)",
-    "Adihaqui": "ዓዲ ሃቂ",
-    "Adwa": "ዓድዋ",
-    "Ajeber": "አጀበር",
-    "Alaba": "አላባ",
-    "Alamata": "አላማጣ",
-    "Aleta Wondo": "አሌታ ወንዶ",
-    "Amaro": "አማሮ",
-    "Amdework": "አምደወርቅ",
-    "Arba Minch": "አርባ ምንጭ",
-    "Asayta": "አሳይታ",
-    "Assosa": "አሶሳ",
-    "Awash arba": "አዋሽ አርባ",
-    "Axum": "አክሱም",
-    "Babile": "ባቢሌ",
-    "Bati": "ባቲ",
-    "Beddenno": "በደኖ",
-    "Bedessa": "በደሳ",
-    "Biki": "ቢኪ",
-    "Bistima": "ቢስቲማ",
-    "Charati": "ጨራቲ",
-    "Chifra": "ቺፍራ",
-    "Chiro": "ጭሮ",
-    "Dalifagi": "ዳሊፋጊ",
-    "Dalocha": "ዳሎቻ",
-    "Debark": "ደባርቅ",
-    "Deder": "ደደር",
-    "Dekasuftu": "ደካሱፍቱ",
-    "Dila": "ዲላ",
-    "Diredawa": "ድሬ ዳዋ",
-    "Dolo Ado": "ዶሎ አዶ",
-    "Ebinat": "እብናት",
-    "Enseno": "እንሰኖ",
-    "Erer": "ኤረር",
-    "Fedis": "ፈዲስ",
-    "Filtu": "ፊልቱ",
-    "Flakit": "ፍላኪት",
-    "Gambela": "ጋምቤላ",
-    "Gilgelbeles": "ግልገል በለስ",
-    "Ginnir": "ጊንር",
-    "Girawa": "ግራዋ",
-    "Gode": "ጎዴ",
-    "Gohatsiyon/GebreGuracha": "ጎሐ ጽዮን / ገብረ ጉራቻ",
-    "Gubiya/yalo": "ጉቢያ / ያሎ",
-    "Harar": "ሐረር",
-    "Harbu": "ሐርቡ",
-    "Haromaya": "ሐሮማያ",
-    "Hawassa": "ሐዋሳ",
-    "Hawzien": "ሐውዜን",
-    "Hossana": "ሆሳዕና",
-    "Jijiga": "ጅጅጋ",
-    "Jinka": "ጅንካ",
-    "Karati": "ካራቲ",
-    "Kebele 17": "ቀበሌ 17",
-    "Kebri Dehar": "ቀብሪ ደሃር",
-    "Kemashi": "ከማሺ",
-    "Key Afer": "ቀይ አፈር",
-    "Kobo": "ቆቦ",
-    "Korem": "ኮረም",
-    "Kowerneng/Korgang": "ኮወርነንግ / ኮርጋንግ",
-    "Kurfa Chelle": "ኩርፋ ጨሌ",
-    "Maichow": "ማይጨው",
-    "Masha": "ማሻ",
-    "May Tsemre": "ማይ ጸምሪ",
-    "Mechara": "መቻራ",
-    "Mehoni": "መሆኒ",
-    "Mekele": "መቀሌ",
-    "Mersa": "መርሳ",
-    "Meti": "ሜቲ",
-    "Mota": "ሞጣ",
-    "Moyale": "ሞያሌ",
-    "Nefas Mewcha": "ነፋስ መውጫ",
-    "Negele": "ነገሌ",
-    "Punido": "ፑኒዶ",
-    "Quiha": "ኩዊሃ",
-    "Robe": "ሮቤ",
-    "Sawla": "ሳውላ",
-    "Sekota": "ሰቆጣ",
-    "Shahigubi": "ሻሂጉቢ",
-    "Shalla": "ሻላ",
     "Shashemene": "ሻሸመኔ",
-    "Sheraro": "ሽራሮ",
-    "Sherkole": "ሸርኮሌ",
-    "Shewa Robit": "ሸዋ ሮቢት",
-    "Shire": "ሽሬ",
-    "Sodo": "ሶዶ",
-    "Turmi": "ቱርሚ",
-    "Wekro": "ውቅሮ",
-    "Werer": "ወረር",
-    "Wolenchiti": "ወለንጪቲ",
-    "Wukro": "ውቅሮ",
-    "Yabelo": "ያቤሎ",
+    "Hawassa": "ሐዋሳ",
+    "Mekele": "መቀሌ",
+    "Adama": "አዳማ",
+    "Bahir Dar": "ባሕር ዳር",
+    "Dire Dawa": "ድሬ ዳዋ",
+    "Gondar": "ጎንደር",
+    "Jimma": "ጅማ",
+    "Harar": "ሐረር",
 }
-
 AM_TO_PRODUCT = {v.strip(): k for k, v in PRODUCT_AM.items()}
 AM_TO_MARKET = {v.strip(): k for k, v in MARKET_AM.items()}
 
@@ -253,27 +90,33 @@ GROUP_LABEL = {
     3: "ዋጋ በፍጥነት የሚቀየርባቸው ገበያዎች (Fast-changing prices)",
     4: "በደረቅ ወቅት የሚቸገሩ ገበያዎች (Dry-season markets)",
 }
-GROUP_EN = {
-    0: "Distant grain markets",
-    1: "Near-market grain markets",
-    2: "Markets hit by rain changes",
-    3: "Fast-changing prices",
-    4: "Dry-season markets",
+GROUP_ADVICE = {
+    0: "ዋጋው ብዙም አይቀየርም። የትራንስፖርት ወጪ ከፍተኛ ነው።",
+    1: "ዋጋው የተረጋጋ ነው። ለመሸጥ ምቹ ነው።",
+    2: "ዝናቡ ያልተረጋጋ ነው። ብዙ አክሲዮን አትያዙ፤ ቀድመው ይሽጡ።",
+    3: "ዋጋው በፍጥነት ይቀያየራል። በትንሽ መጠን ይሽጡና በየሳምንቱ ይከታተሉ።",
+    4: "ዝናቡ ከተለመደው ያነሰ ነው። በድርቅ ወቅት አቅርቦቱን ይከታተሉ።",
 }
+VIEWS = [
+    "የገበያ ሁኔታ ለማወቅ (Market condition)",
+    "ለተንታኞች (For analysts)",
+    "ሙሉ መረጃ በሰንጠረዥ (All table data)",
+]
 
-st.session_state.setdefault("owner", False)
-st.session_state.setdefault("owner_pwd_nonce", 0)
-st.session_state.setdefault("owner_auth_error", "")
-st.session_state.setdefault("last_email_sent_notice", None)
-st.session_state.setdefault("uploader_nonce", 0)
-st.session_state.setdefault("user_upload_data", None)
-st.session_state.setdefault("user_upload_name", "")
-st.session_state.setdefault("selected_msg_id", None)
-st.session_state.setdefault("inbox_expanded", False)
-st.session_state.setdefault("scroll_to_msg_id", None)
+for k, v in {
+    "owner": False,
+    "owner_pwd_nonce": 0,
+    "owner_auth_error": "",
+    "uploader_nonce": 0,
+    "user_upload_data": None,
+    "user_upload_name": "",
+    "selected_msg_id": None,
+    "inbox_expanded": False,
+    "scroll_to_msg_id": None,
+}.items():
+    st.session_state.setdefault(k, v)
 
 
-# ---------- Persistent SQLite Inbox ----------
 def _db_conn():
     conn = sqlite3.connect(DB_FILE, check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -286,14 +129,10 @@ def init_db():
             """
             CREATE TABLE IF NOT EXISTS email_messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                time TEXT NOT NULL,
-                sender TEXT NOT NULL,
-                market_am TEXT NOT NULL,
-                market_en TEXT NOT NULL,
-                product_am TEXT NOT NULL,
-                product_en TEXT NOT NULL,
-                subject TEXT NOT NULL,
-                message TEXT NOT NULL,
+                time TEXT NOT NULL, sender TEXT NOT NULL,
+                market_am TEXT NOT NULL, market_en TEXT NOT NULL,
+                product_am TEXT NOT NULL, product_en TEXT NOT NULL,
+                subject TEXT NOT NULL, message TEXT NOT NULL,
                 is_read INTEGER NOT NULL DEFAULT 0,
                 smtp_status TEXT NOT NULL DEFAULT 'pending'
             )
@@ -302,10 +141,8 @@ def init_db():
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS email_replies (
-                msg_id INTEGER PRIMARY KEY,
-                time TEXT NOT NULL,
-                reply TEXT NOT NULL,
-                smtp_status TEXT NOT NULL DEFAULT 'saved'
+                msg_id INTEGER PRIMARY KEY, time TEXT NOT NULL,
+                reply TEXT NOT NULL, smtp_status TEXT NOT NULL DEFAULT 'saved'
             )
             """
         )
@@ -314,22 +151,15 @@ def init_db():
 init_db()
 
 
-def db_fetch_messages() -> list[dict]:
+def db_fetch_messages():
     with _db_conn() as conn:
-        rows = conn.execute(
-            """
-            SELECT id, time, sender, market_am, market_en, product_am, product_en,
-                   subject, message, is_read, smtp_status
-            FROM email_messages
-            ORDER BY id ASC
-            """
-        ).fetchall()
+        rows = conn.execute("SELECT * FROM email_messages ORDER BY id ASC").fetchall()
     return [dict(r) for r in rows]
 
 
-def db_fetch_replies() -> dict[int, dict]:
+def db_fetch_replies():
     with _db_conn() as conn:
-        rows = conn.execute("SELECT msg_id, time, reply, smtp_status FROM email_replies").fetchall()
+        rows = conn.execute("SELECT * FROM email_replies").fetchall()
     return {r["msg_id"]: dict(r) for r in rows}
 
 
@@ -351,9 +181,7 @@ def db_save_reply(msg_id: int, reply_text: str, smtp_status: str):
             INSERT INTO email_replies (msg_id, time, reply, smtp_status)
             VALUES (?, ?, ?, ?)
             ON CONFLICT(msg_id) DO UPDATE SET
-                time = excluded.time,
-                reply = excluded.reply,
-                smtp_status = excluded.smtp_status
+                time = excluded.time, reply = excluded.reply, smtp_status = excluded.smtp_status
             """,
             (msg_id, now_str, reply_text, smtp_status),
         )
@@ -366,7 +194,6 @@ def db_clear_all():
         conn.execute("DELETE FROM email_messages")
 
 
-# ---------- Secrets & Resend Sender ----------
 def _secret_or_env(key: str, default: str = "") -> str:
     try:
         val = st.secrets.get(key, None)
@@ -380,19 +207,11 @@ def _secret_or_env(key: str, default: str = "") -> str:
 def send_resend_email(to_addr: str, subject: str, body: str, reply_to: str = "") -> tuple[bool, str]:
     api_key = _secret_or_env("RESEND_API_KEY")
     from_addr = _secret_or_env("RESEND_FROM", "onboarding@resend.dev")
-
     if not api_key:
-        return False, "RESEND_API_KEY አልተዋቀረም (Saved to DB only; use mailto fallback)."
-
-    payload = {
-        "from": from_addr,
-        "to": [to_addr],
-        "subject": subject,
-        "text": body,
-    }
+        return False, "RESEND_API_KEY አልተዋቀረም (Saved to DB only)."
+    payload = {"from": from_addr, "to": [to_addr], "subject": subject, "text": body}
     if reply_to:
         payload["reply_to"] = reply_to
-
     try:
         resend.api_key = api_key
         res = resend.Emails.send(payload)
@@ -409,92 +228,54 @@ def focus_inbox_message(msg_id: int):
     db_mark_read(msg_id)
 
 
-# ---------- Light Theme CSS + Clickable Notification CSS ----------
 st.markdown(
     """
     <style>
-        :root { color-scheme: light; }
-        html, body, .stApp,
-        [data-testid="stAppViewContainer"],
-        [data-testid="stAppViewContainer"] > .main,
-        section.main, .block-container {
-            background: linear-gradient(180deg, #f4f8f5 0%, #eaf1ec 55%, #f8faf8 100%) !important;
-            color: #142219 !important;
-        }
         .hero-banner {
             background: linear-gradient(125deg, #14532d 0%, #1b5e3a 52%, #2f855a 100%);
-            color: #ffffff !important;
-            padding: 1.55rem 1.8rem;
-            border-radius: 18px;
-            margin-bottom: 1rem;
+            color: #ffffff !important; padding: 1.4rem 1.7rem; border-radius: 16px; margin-bottom: 1rem;
         }
         .hero-banner h1, .hero-banner p { color: #ffffff !important; margin: 0; }
         .st-key-top_notif_btn {
-            position: fixed !important;
-            top: 3.4rem !important;
-            right: 1.25rem !important;
-            z-index: 1000050 !important;
-            width: auto !important;
+            position: fixed !important; top: 3.4rem !important; right: 1.25rem !important;
+            z-index: 1000050 !important; width: auto !important;
         }
         .st-key-top_notif_btn > button {
-            border-radius: 999px !important;
-            padding: 0.42rem 0.95rem !important;
-            font-weight: 700 !important;
-            border: 2px solid #ffffff !important;
-            white-space: nowrap !important;
+            border-radius: 999px !important; padding: 0.4rem 0.95rem !important; font-weight: 700 !important;
         }
-        .st-key-top_notif_btn.notif-alert > button {
-            background-color: #dc2626 !important;
-            color: #ffffff !important;
-        }
-        .st-key-top_notif_btn.notif-idle > button {
-            background-color: #334155 !important;
-            color: #ffffff !important;
-        }
+        .st-key-top_notif_btn.notif-alert > button { background-color: #dc2626 !important; color: #fff !important; }
+        .st-key-top_notif_btn.notif-idle > button { background-color: #334155 !important; color: #fff !important; }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
 
-def _lookup_en(val, mapping_am_to_en, mapping_en_to_am):
+def _lookup_en(val, am_to_en, en_to_am):
     s = "" if pd.isna(val) else str(val).strip()
-    if s in mapping_en_to_am:
+    if s in en_to_am:
         return s
-    if s in mapping_am_to_en:
-        return mapping_am_to_en[s]
+    if s in am_to_en:
+        return am_to_en[s]
     if "(" in s and ")" in s:
         inside = s.split("(", 1)[1].split(")", 1)[0].strip()
-        if inside in mapping_en_to_am:
-            return inside
-        if inside in mapping_am_to_en:
-            return mapping_am_to_en[inside]
+        if inside in en_to_am or inside in am_to_en:
+            return am_to_en.get(inside, inside)
     return s
 
 
-def to_english_market(val):
-    return _lookup_en(val, AM_TO_MARKET, MARKET_AM)
-
-
-def to_english_product(val):
-    return _lookup_en(val, AM_TO_PRODUCT, PRODUCT_AM)
+def product_label(name):
+    en = _lookup_en(name, AM_TO_PRODUCT, PRODUCT_AM)
+    return f"{PRODUCT_AM[en]} ({en})" if en in PRODUCT_AM else en
 
 
 def market_label(name):
-    en = to_english_market(name)
-    am = MARKET_AM.get(en)
-    return f"{am} ({en})" if am else en
+    en = _lookup_en(name, AM_TO_MARKET, MARKET_AM)
+    return f"{MARKET_AM[en]} ({en})" if en in MARKET_AM else en
 
 
-def product_label(name):
-    en = to_english_product(name)
-    am = PRODUCT_AM.get(en)
-    return f"{am} ({en})" if am else en
-
-
-def _clean_numeric_series(s: pd.Series) -> pd.Series:
-    cleaned = s.astype(str).str.strip().str.lower()
-    cleaned = cleaned.replace({tok: np.nan for tok in MISSING_TOKENS})
+def _clean_num(s: pd.Series) -> pd.Series:
+    cleaned = s.astype(str).str.strip().str.lower().replace({t: np.nan for t in MISSING_TOKENS})
     return pd.to_numeric(cleaned, errors="coerce")
 
 
@@ -502,17 +283,14 @@ def fill_missing_features(data: pd.DataFrame, reference_df: pd.DataFrame | None 
     data = data.copy()
     for col in [*FEATURES, "price_etb"]:
         if col in data.columns:
-            data[col] = _clean_numeric_series(data[col])
-
+            data[col] = _clean_num(data[col])
     if "dist_addis_km" not in data.columns:
         data["dist_addis_km"] = np.nan
-
     if "market" in data.columns:
         data["dist_addis_km"] = data["dist_addis_km"].fillna(data["market"].map(MARKET_DIST_KM))
         if reference_df is not None and "dist_addis_km" in reference_df.columns:
             ref_dist = reference_df.groupby("market")["dist_addis_km"].median()
             data["dist_addis_km"] = data["dist_addis_km"].fillna(data["market"].map(ref_dist))
-
     defaults = {
         "price_volatility": 0.15,
         "price_trend_yr": 0.0,
@@ -525,71 +303,23 @@ def fill_missing_features(data: pd.DataFrame, reference_df: pd.DataFrame | None 
             data[col] = np.nan
         if reference_df is not None and col in reference_df.columns:
             ref_vals = pd.to_numeric(reference_df[col], errors="coerce")
-            if "product" in data.columns and "product" in reference_df.columns:
-                prod_med = reference_df.assign(_v=ref_vals).groupby("product")["_v"].median()
-                data[col] = data[col].fillna(data["product"].map(prod_med))
             ref_med = ref_vals.median()
             if pd.notna(ref_med):
                 data[col] = data[col].fillna(float(ref_med))
         data[col] = data[col].fillna(defaults[col])
-
     return data
 
 
 def adapt_and_normalize(data: pd.DataFrame, reference_df: pd.DataFrame | None = None) -> pd.DataFrame:
-    data = data.copy()
-    rename_map = {
-        "market_name": "market",
-        "product_name": "product",
-        "region_name": "region",
-        "product_category": "category",
-    }
-    data = data.rename(columns={k: v for k, v in rename_map.items() if k in data.columns})
-
+    data = data.rename(columns={
+        "market_name": "market", "product_name": "product",
+        "region_name": "region", "product_category": "category",
+    }).copy()
     if "market" in data.columns:
-        data["market"] = data["market"].apply(to_english_market)
+        data["market"] = data["market"].apply(lambda v: _lookup_en(v, AM_TO_MARKET, MARKET_AM))
     if "product" in data.columns:
-        data["product"] = data["product"].apply(to_english_product)
-
-    if not all(c in data.columns for c in FEATURES) and {"price_relative_capped", "rain_anomaly"}.issubset(data.columns):
-        price_col = "price_relative_capped" if "price_relative_capped" in data.columns else "price_relative"
-        group_cols = [c for c in ["market", "product", "region", "category"] if c in data.columns]
-        agg = (
-            data.groupby(group_cols, dropna=False)
-            .agg(
-                price_volatility=(price_col, "std"),
-                price_trend_yr=(price_col, lambda s: float(np.nanmax(s) - np.nanmin(s)) if len(s) > 1 else 0.0),
-                rain_anomaly_mean=("rain_anomaly", "mean"),
-                rain_anomaly_sd=("rain_anomaly", "std"),
-                dist_addis_km=("dist_addis_km", "mean"),
-            )
-            .reset_index()
-        )
-        return fill_missing_features(agg, reference_df=reference_df)
-
+        data["product"] = data["product"].apply(lambda v: _lookup_en(v, AM_TO_PRODUCT, PRODUCT_AM))
     return fill_missing_features(data, reference_df=reference_df)
-
-
-def get_template_bytes() -> bytes:
-    if os.path.exists(TEMPLATE_FILE):
-        with open(TEMPLATE_FILE, "rb") as f:
-            return f.read()
-    return TEMPLATE_SAMPLE_CSV.encode("utf-8")
-
-
-def render_template_download():
-    st.download_button(
-        "📄 ቴምፕሌት አውርድ (XX/ባዶ የሚቀበል)",
-        get_template_bytes(),
-        file_name="template.csv",
-        mime="text/csv",
-        width="stretch",
-        key="main_template_download",
-    )
-
-
-def get_owner_password():
-    return _secret_or_env("OWNER_PASSWORD")
 
 
 def render_owner_auth():
@@ -599,22 +329,18 @@ def render_owner_auth():
             st.session_state["owner"] = False
             st.rerun()
         return True
-
     pwd_key = f"owner_pwd_input_{st.session_state['owner_pwd_nonce']}"
-    with st.sidebar.form("owner_login_form", clear_on_submit=False):
+    with st.sidebar.form("owner_login_form"):
         pwd = st.text_input("Owner password", type="password", key=pwd_key)
-        login_clicked = st.form_submit_button("ግባ (Login)", width="stretch")
-
-    if login_clicked:
-        expected = get_owner_password()
-        if expected and pwd == expected:
-            st.session_state["owner"] = True
-            st.session_state["owner_auth_error"] = ""
-            st.session_state["owner_pwd_nonce"] += 1
-            st.rerun()
-        else:
-            st.session_state["owner_auth_error"] = "የተሳሳተ የይለፍ ቃል ወይም OWNER_PASSWORD አልተዋቀረም።"
-
+        if st.form_submit_button("ግባ (Login)", width="stretch"):
+            expected = _secret_or_env("OWNER_PASSWORD")
+            if expected and pwd == expected:
+                st.session_state["owner"] = True
+                st.session_state["owner_auth_error"] = ""
+                st.session_state["owner_pwd_nonce"] += 1
+                st.rerun()
+            else:
+                st.session_state["owner_auth_error"] = "የተሳሳተ የይለፍ ቃል ወይም OWNER_PASSWORD አልተዋቀረም።"
     if st.session_state.get("owner_auth_error"):
         st.sidebar.error(st.session_state["owner_auth_error"])
     return False
@@ -622,7 +348,7 @@ def render_owner_auth():
 
 @st.cache_data(show_spinner=False)
 def load_default(path):
-    return adapt_and_normalize(pd.read_csv(path))
+    return adapt_and_normalize(pd.read_csv(path, dtype=str))
 
 
 @st.cache_data(show_spinner=False)
@@ -632,8 +358,7 @@ def add_clusters(data: pd.DataFrame) -> pd.DataFrame:
     cluster = pd.Series(-1, index=data.index, dtype=int)
     n = min(5, len(valid))
     if n >= 2:
-        scaled = StandardScaler().fit_transform(valid)
-        labels = AgglomerativeClustering(n_clusters=n, linkage="ward").fit_predict(scaled)
+        labels = AgglomerativeClustering(n_clusters=n, linkage="ward").fit_predict(StandardScaler().fit_transform(valid))
         cluster.loc[valid.index] = labels
     elif len(valid) == 1:
         cluster.loc[valid.index] = 0
@@ -641,15 +366,13 @@ def add_clusters(data: pd.DataFrame) -> pd.DataFrame:
     return data
 
 
-# ---------- Sidebar ----------
 st.sidebar.header("ፋይል (File)")
 owner_active = render_owner_auth()
 
-df, source_label, is_uploaded_source = None, None, False
+df, source_label = None, None
 if PUBLIC_UPLOAD and st.session_state.get("user_upload_data") is not None:
     df = st.session_state["user_upload_data"].copy()
     source_label = st.session_state.get("user_upload_name") or "uploaded.csv"
-    is_uploaded_source = True
 else:
     for name in DEFAULT_FILES:
         if os.path.exists(name):
@@ -663,7 +386,7 @@ if df is None:
 
 missing_cols = [c for c in REQUIRED_BASE if c not in df.columns]
 if missing_cols:
-    st.error(f"የጎደሉ አምዶች (Missing columns): {missing_cols}")
+    st.error(f"የጎደሉ አምዶች: {missing_cols}")
     st.stop()
 
 df = add_clusters(df)
@@ -677,20 +400,23 @@ sel_market_en = st.sidebar.selectbox("ገበያ (Market)", markets_en, format_fu
 sel_regions = st.sidebar.multiselect("ክልል (Region, optional)", sorted(df["region"].dropna().unique()))
 view_df = df[df["region"].isin(sel_regions)] if sel_regions else df
 
-# ---------- Inbox State & Top-Right Notification ----------
 msg_list = db_fetch_messages()
 replies_map = db_fetch_replies()
 msg_count = len(msg_list)
 unread_count = sum(1 for m in msg_list if not m.get("is_read"))
 
 if owner_active:
-    if unread_count > 0:
+    if msg_count == 0:
+        btn_label = "✉️ መልዕክት የለም (0)"
+        state_cls = "notif-idle"
+        latest = None
+    elif unread_count > 0:
         latest = msg_list[-1]
-        preview = (latest.get("message", ""))[:34] + ("..." if len(latest.get("message", "")) > 34 else "")
-        btn_label = f"✉️ ማሳወቂያ: {preview}  ({unread_count})"
+        preview = (latest.get("message", ""))[:32] + ("..." if len(latest.get("message", "")) > 32 else "")
+        btn_label = f"✉️ ማሳወቂያ: {preview} ({unread_count})"
         state_cls = "notif-alert"
     else:
-        latest = msg_list[-1] if msg_list else None
+        latest = msg_list[-1]
         btn_label = f"✉️ ሁሉም ተነብበዋል ({msg_count})"
         state_cls = "notif-idle"
 
@@ -698,14 +424,11 @@ if owner_active:
     components.html(
         f"""
         <script>
-          (function() {{
-            const doc = window.parent.document;
-            const wrap = doc.querySelector('.st-key-top_notif_btn');
-            if (wrap) {{
-              wrap.classList.remove('notif-alert', 'notif-idle');
-              wrap.classList.add('{state_cls}');
-            }}
-          }})();
+          const wrap = window.parent.document.querySelector('.st-key-top_notif_btn');
+          if (wrap) {{
+            wrap.classList.remove('notif-alert', 'notif-idle');
+            wrap.classList.add('{state_cls}');
+          }}
         </script>
         """,
         height=0,
@@ -714,7 +437,6 @@ if owner_active:
         focus_inbox_message(latest["id"])
         st.rerun()
 
-# ---------- Header & Template Download ----------
 st.markdown(
     """
     <div class="hero-banner">
@@ -724,97 +446,83 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-render_template_download()
 
-# ---------- User-Only CSV Upload ----------
+tpl_bytes = open(TEMPLATE_FILE, "rb").read() if os.path.exists(TEMPLATE_FILE) else TEMPLATE_SAMPLE_CSV.encode("utf-8")
+st.download_button("📄 ቴምፕሌት አውርድ (XX/ባዶ የሚቀበል)", tpl_bytes, file_name="template.csv", mime="text/csv", width="stretch")
+
 if PUBLIC_UPLOAD and not owner_active:
     with st.expander("📤 CSV ፋይል ይጫኑ (XX ወይም ባዶ ቢሆን ሲስተሙ ይሞላል)", expanded=False):
-        user_csv = st.file_uploader(
-            "የገበያ CSV ፋይል ይምረጡ",
-            type="csv",
-            key=f"users_csv_uploader_{st.session_state['uploader_nonce']}",
-        )
-        if st.button("⬆️ ፋይሉን አስገባ (Upload CSV)", key="users_upload_btn", width="stretch"):
-            if user_csv is None:
-                st.error("እባክዎ መጀመሪያ CSV ፋይል ይምረጡ።")
-            else:
-                try:
-                    raw_df = pd.read_csv(user_csv, dtype=str)
-                    parsed_user_df = adapt_and_normalize(raw_df, reference_df=df)
-                    st.session_state["user_upload_data"] = parsed_user_df
-                    st.session_state["user_upload_name"] = user_csv.name
-                    st.success(f"ተጭኗልና የጎደሉት ካልኩሌሽኖች ተሞልተዋል: {user_csv.name}")
-                    st.rerun()
-                except Exception as exc:
-                    st.error(f"ፋይሉን ማንበብ አልተቻለም: {exc}")
+        user_csv = st.file_uploader("የገበያ CSV ፋይል ይምረጡ", type="csv", key=f"users_csv_{st.session_state['uploader_nonce']}")
+        if st.button("⬆️ ፋይሉን አስገባ", key="users_upload_btn", width="stretch") and user_csv is not None:
+            parsed = adapt_and_normalize(pd.read_csv(user_csv, dtype=str), reference_df=df)
+            st.session_state["user_upload_data"] = parsed
+            st.session_state["user_upload_name"] = user_csv.name
+            st.rerun()
 
-# ---------- Owner Inbox & Resend Reply ----------
 if owner_active:
     resend_ready = bool(_secret_or_env("RESEND_API_KEY"))
-    with st.expander(
-        f"📥 የገቡ የኢሜይል መልዕክቶችና መልስ መስጫ ({msg_count} | {unread_count} unread)",
-        expanded=st.session_state["inbox_expanded"],
-    ):
-        c1, c2 = st.columns(2)
-        if c1.button("ሁሉንም እንደተነበበ ምልክት አድርግ", key="mark_all_read_btn", width="stretch"):
-            db_mark_all_read()
-            st.rerun()
-        if c2.button("ሁሉንም መልዕክቶች አጽዳ", key="clear_all_msgs_btn", width="stretch"):
-            db_clear_all()
-            st.session_state["selected_msg_id"] = None
-            st.rerun()
-
-        for m in reversed(msg_list):
-            mid = m["id"]
-            badge = "🔴 NEW" if not m.get("is_read") else "✅ Read"
-            st.markdown(f'<div id="msg-{mid}"></div>', unsafe_allow_html=True)
-            st.markdown(
-                f"**#{mid} [ {badge} ] | ከ:** `{html.escape(m['from'])}` — {html.escape(m['time'])}  \n"
-                f"**ገበያ/ምርት:** {html.escape(m['market_am'])} / {html.escape(m['product_am'])}  \n"
-                f"**ርዕስ:** {html.escape(m['subject'])}  \n"
-                f"**መልዕክት:** {html.escape(m['message'])}"
-            )
-            existing_reply = replies_map.get(mid)
-            reply_text = st.text_area(
-                "መልስ ይጻፉ (Reply)",
-                value=existing_reply["reply"] if existing_reply else "",
-                key=f"reply_box_{mid}",
-                height=90,
-            )
-            reply_subject = f"Re: {m['subject']}"
-            mailto_href = (
-                f"mailto:{urllib.parse.quote(m['from'])}"
-                f"?subject={urllib.parse.quote(reply_subject)}"
-                f"&body={urllib.parse.quote(reply_text or '')}"
-            )
-            b1, b2, b3 = st.columns([1.5, 1.1, 0.8])
-            send_label = "መልስ አስቀምጥና ላክ (Resend)" if resend_ready else "መልስ አስቀምጥ (Resend key missing)"
-            if b1.button(send_label, key=f"send_reply_{mid}", width="stretch"):
-                ok, status_msg = send_resend_email(
-                    to_addr=m["from"],
-                    subject=reply_subject,
-                    body=reply_text,
-                    reply_to=_secret_or_env("RESEND_FROM", "onboarding@resend.dev"),
-                )
-                db_save_reply(mid, reply_text, status_msg)
+    with st.expander(f"📥 የገቡ የኢሜይል መልዕክቶችና መልስ መስጫ ({msg_count} | {unread_count} unread)", expanded=st.session_state["inbox_expanded"]):
+        if msg_count == 0:
+            st.info("እስካሁን በ inbox_store.db ውስጥ የተቀመጠ መልዕክት የለም።")
+        else:
+            c1, c2 = st.columns(2)
+            if c1.button("ሁሉንም እንደተነበበ ምልክት አድርግ", width="stretch"):
+                db_mark_all_read()
                 st.rerun()
-            b2.link_button("በኢሜይል መልስ ላክ (mailto)", mailto_href, width="stretch")
-            if b3.button("ተነቧል", key=f"mark_read_{mid}", width="stretch"):
-                db_mark_read(mid)
+            if c2.button("ሁሉንም መልዕክቶች አጽዳ", width="stretch"):
+                db_clear_all()
                 st.rerun()
+            for m in reversed(msg_list):
+                mid = m["id"]
+                badge = "🔴 NEW" if not m.get("is_read") else "✅ Read"
+                st.markdown(f'<div id="msg-{mid}"></div>', unsafe_allow_html=True)
+                st.markdown(f"**#{mid} [{badge}] | ከ:** `{html.escape(m['from'])}` — {html.escape(m['subject'])}  \n{html.escape(m['message'])}")
+                existing = replies_map.get(mid)
+                reply_text = st.text_area("መልስ ይጻፉ", value=existing["reply"] if existing else "", key=f"reply_{mid}")
+                reply_subject = f"Re: {m['subject']}"
+                mailto_href = f"mailto:{urllib.parse.quote(m['from'])}?subject={urllib.parse.quote(reply_subject)}&body={urllib.parse.quote(reply_text or '')}"
+                b1, b2 = st.columns([1.4, 1.0])
+                label = "መልስ አስቀምጥና ላክ (Resend)" if resend_ready else "መልስ አስቀምጥ (Resend key missing)"
+                if b1.button(label, key=f"send_{mid}", width="stretch"):
+                    ok, status_msg = send_resend_email(m["from"], reply_subject, reply_text, _secret_or_env("RESEND_FROM", "onboarding@resend.dev"))
+                    db_save_reply(mid, reply_text, status_msg)
+                    st.rerun()
+                b2.link_button("mailto", mailto_href, width="stretch")
 
-        target_id = st.session_state.get("scroll_to_msg_id")
-        if target_id is not None:
-            components.html(
-                f"""
-                <script>
-                  (function() {{
-                    const doc = window.parent.document;
-                    const el = doc.getElementById("msg-{target_id}");
-                    if (el) el.scrollIntoView({{ behavior: "smooth", block: "center" }});
-                  }})();
-                </script>
-                """,
-                height=0,
-            )
-            st.session_state["scroll_to_msg_id"] = None
+# ---------- Market Condition / Analysts / Full Table ----------
+selected_row = view_df[(view_df["product"] == sel_product_en) & (view_df["market"] == sel_market_en)]
+row_ref = selected_row.iloc[0] if not selected_row.empty else view_df.iloc[0]
+cluster_id = int(row_ref.get("cluster", -1))
+
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("የተመረጠ ምርት", product_label(sel_product_en))
+m2.metric("የተመረጠ ገበያ", market_label(sel_market_en))
+m3.metric("የዋጋ ለውጥ (Volatility)", f"{float(row_ref['price_volatility']):.3f}")
+m4.metric("ከአዲስ አበባ ርቀት", f"{float(row_ref['dist_addis_km']):.0f} km")
+
+st.info(f"**ቡድን:** {GROUP_LABEL.get(cluster_id, 'ያልተመደበ')} — {GROUP_ADVICE.get(cluster_id, '')}")
+
+tab_view = st.radio("እይታ ይምረጡ", VIEWS, horizontal=True)
+if tab_view == VIEWS[0]:
+    prod_df = view_df[view_df["product"] == sel_product_en].copy()
+    chart = (
+        alt.Chart(prod_df)
+        .mark_bar()
+        .encode(
+            x=alt.X("market:N", title="ገበያ (Market)"),
+            y=alt.Y("price_volatility:Q", title="የዋጋ ለውጥ (Volatility)"),
+            color=alt.Color("group_label:N", title="ቡድን"),
+            tooltip=["market", "region", "price_volatility", "dist_addis_km"],
+        )
+        .properties(height=340)
+    )
+    st.altair_chart(chart, use_container_width=True)
+elif tab_view == VIEWS[1]:
+    fig, ax = plt.subplots(figsize=(8, 4))
+    sc = ax.scatter(view_df["dist_addis_km"], view_df["price_volatility"], c=view_df["cluster"], cmap="tab10", alpha=0.75)
+    ax.set_xlabel("Distance from Addis Ababa (km)")
+    ax.set_ylabel("Price Volatility")
+    plt.colorbar(sc, ax=ax, label="Cluster")
+    st.pyplot(fig)
+else:
+    st.dataframe(view_df, use_container_width=True)
