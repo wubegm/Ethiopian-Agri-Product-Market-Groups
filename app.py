@@ -257,6 +257,7 @@ VIEWS = [
 st.session_state.setdefault("owner", False)
 st.session_state.setdefault("owner_pwd_nonce", 0)
 st.session_state.setdefault("email_messages", [])
+st.session_state.setdefault("email_replies", {})
 st.session_state.setdefault("uploader_nonce", 0)
 
 # ---------- Light Theme CSS + Notification CSS ----------
@@ -739,25 +740,56 @@ sel_product_am = PRODUCT_AM.get(sel_product_en, sel_product_en)
 
 with act1:
     with st.popover("✉️ ኢሜይል ይላኩ (Email)", width="stretch"):
+        market_options = ["__custom__"] + sorted(MARKET_AM.keys())
+        product_options = ["__custom__"] + sorted(PRODUCT_AM.keys())
+
+        default_mkt_idx = market_options.index(sel_market_en) if sel_market_en in market_options else 0
+        default_prod_idx = product_options.index(sel_product_en) if sel_product_en in product_options else 0
+
         with st.form("email_form", clear_on_submit=True):
             sender_email = st.text_input("የእርስዎ ኢሜይል", placeholder="name@example.com")
-            market_input = st.text_input("ገበያ (በአማርኛ ወይም እንግሊዝኛ)", value=sel_market_am)
-            product_input = st.text_input("ምርት (በአማርኛ ወይም እንግሊዝኛ)", value=sel_product_am)
-            subject = st.text_input("ርዕስ", value=f"የገበያ ጥያቄ፦ {market_input} - {product_input}")
-            message = st.text_area("መልዕክት", height=90)
+
+            m_col1, m_col2 = st.columns(2)
+            market_choice = m_col1.selectbox(
+                "ገበያ ይምረጡ (Dropdown)",
+                market_options,
+                index=default_mkt_idx,
+                format_func=lambda x: "ሌላ / በነጻ ጻፍ (Custom)" if x == "__custom__" else market_label(x),
+            )
+            market_custom = m_col2.text_input("ወይም ገበያ ይጻፉ (AM/EN)", value=sel_market_am)
+
+            p_col1, p_col2 = st.columns(2)
+            product_choice = p_col1.selectbox(
+                "ምርት ይምረጡ (Dropdown)",
+                product_options,
+                index=default_prod_idx,
+                format_func=lambda x: "ሌላ / በነጻ ጻፍ (Custom)" if x == "__custom__" else product_label(x),
+            )
+            product_custom = p_col2.text_input("ወይም ምርት ይጻፉ (AM/EN)", value=sel_product_am)
+
+            subject = st.text_input("ርዕስ", value=f"የገበያ ጥያቄ፦ {market_custom} - {product_custom}")
+            message = st.text_area("መልዕክት", height=90, placeholder="ጥያቄዎን እዚህ ይጻፉ...")
             submitted = st.form_submit_button("አስቀምጥና አዘጋጅ")
+
         if submitted:
-            mkt_en_out = to_english_market(market_input)
-            prod_en_out = to_english_product(product_input)
+            chosen_market = market_custom.strip() if (market_choice == "__custom__" or market_custom.strip()) else market_choice
+            chosen_product = product_custom.strip() if (product_choice == "__custom__" or product_custom.strip()) else product_choice
+            mkt_en_out = to_english_market(chosen_market)
+            prod_en_out = to_english_product(chosen_product)
+
             if not sender_email.strip() or "@" not in sender_email:
                 st.error("ትክክለኛ ኢሜይል ያስገቡ።")
+            elif not message.strip():
+                st.error("መልዕክት ያስገቡ።")
             else:
+                msg_id = len(st.session_state["email_messages"]) + 1
                 st.session_state["email_messages"].append({
+                    "id": msg_id,
                     "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
                     "from": sender_email.strip(),
-                    "market_am": market_input.strip(),
+                    "market_am": chosen_market,
                     "market_en": mkt_en_out,
-                    "product_am": product_input.strip(),
+                    "product_am": chosen_product,
                     "product_en": prod_en_out,
                     "subject": subject.strip(),
                     "message": message.strip(),
@@ -772,7 +804,7 @@ with act1:
                     f"?subject={urllib.parse.quote(subject.strip())}"
                     f"&body={urllib.parse.quote(body_text)}"
                 )
-                st.success(f"ተቀምጧል: {mkt_en_out} / {prod_en_out}")
+                st.success("መልዕክትዎ ተልኳል/ተቀምጧል። (ለባለቤቱ በገባ ጊዜ ይታያል።)")
                 st.link_button("በኢሜይል መተግበሪያ ክፈት", mailto_url)
                 st.rerun()
 
@@ -783,6 +815,40 @@ with act3:
     if is_uploaded_source and st.button("🔄 ወደ ነባሪ ዳታ ተመለስ", width="stretch"):
         st.session_state["uploader_nonce"] += 1
         st.rerun()
+
+# Owner-only inbox and reply box
+if owner_active and st.session_state["email_messages"]:
+    with st.expander(f"📥 የገቡ የኢሜይል መልዕክቶችና መልስ መስጫ ({len(st.session_state['email_messages'])})", expanded=False):
+        for item in reversed(st.session_state["email_messages"]):
+            mid = item["id"]
+            st.markdown(
+                f"**#{mid} | ከ:** `{html.escape(item['from'])}` — *{html.escape(item['time'])}*  \n"
+                f"**ገበያ/ምርት:** {html.escape(item['market_am'])} ({html.escape(item['market_en'])}) / "
+                f"{html.escape(item['product_am'])} ({html.escape(item['product_en'])})  \n"
+                f"**ርዕስ:** {html.escape(item['subject'])}  \n"
+                f"**መልዕክት:** {html.escape(item['message'])}"
+            )
+            reply_key = f"reply_text_{mid}"
+            reply_text = st.text_area("መልስ ይጻፉ (Reply)", key=reply_key, height=70)
+            r_col1, r_col2 = st.columns([1, 1.5])
+            if r_col1.button("መልስ አስቀምጥ", key=f"save_reply_{mid}"):
+                st.session_state["email_replies"][mid] = {
+                    "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                    "reply": reply_text.strip(),
+                }
+                st.success("መልስ ተቀምጧል።")
+            reply_mailto = (
+                f"mailto:{urllib.parse.quote(item['from'])}"
+                f"?subject={urllib.parse.quote('Re: ' + item['subject'])}"
+                f"&body={urllib.parse.quote(reply_text.strip())}"
+            )
+            r_col2.link_button("በኢሜይል መልስ ላክ", reply_mailto)
+            if mid in st.session_state["email_replies"]:
+                st.caption(
+                    f"የተቀመጠ መልስ ({st.session_state['email_replies'][mid]['time']}): "
+                    f"{st.session_state['email_replies'][mid]['reply']}"
+                )
+            st.divider()
 
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("ጥምረቶች", f"{len(view_df):,}")
@@ -859,4 +925,3 @@ st.markdown(
     f'{html.escape(contact_email)} &nbsp;|&nbsp; {html.escape(contact_phone)}</div>',
     unsafe_allow_html=True,
 )
-
