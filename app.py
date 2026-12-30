@@ -113,27 +113,27 @@ def level_label(v):
     return "ከፍተኛ (High)"
 
 st.sidebar.header("ፋይል(File)")
-uploaded = st.sidebar.file_uploader("ፋይል ጫን (Upload)", type="csv")
+def is_owner():
+    if st.session_state.get("owner"):
+        return True
+    pwd = st.sidebar.text_input("Owner password", type="password")
+    if pwd and pwd == st.secrets.get("OWNER_PASSWORD", ""):
+        st.session_state["owner"] = True
+        return True
+    return False
 
-source_data, source_label = None, None
-if uploaded is not None:
-    source_data, source_label = uploaded, uploaded.name
+with open("template.csv", "rb") as f:
+    st.sidebar.download_button("Download blank template", f, "template.csv", "text/csv")
+
+st.sidebar.info(
+    "How to fill the template: keep the header line, add one row per market-product pair, "
+    "replace the example row, use decimals for volatility and rain values, and do not add a cluster column."
+)
+
+if is_owner():
+    uploaded = st.sidebar.file_uploader("Upload CSV (owner)", type="csv")
 else:
-    for fname in DEFAULT_FILES:
-        if os.path.exists(fname):
-            source_data, source_label = fname, fname
-            break
-
-df = view_df = None
-
-if source_data is None:
-    st.info("ፋይሉን ጫን (Upload the file from the sidebar to see the charts).")
-else:
-    df = pd.read_csv(source_data)
-    missing_cols = [c for c in REQUIRED if c not in df.columns]
-    if missing_cols:
-        st.error(f"የጎደሉ አምዶች (Missing columns): {missing_cols}")
-        st.stop()
+    uploaded = None
 
     st.sidebar.success(f"ተጭኗል (Loaded): {source_label}")
     df["group_label"] = df["cluster"].map(lambda c: GROUP_LABEL.get(c, f"ቡድን {c} (Group {c})"))
