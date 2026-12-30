@@ -455,7 +455,7 @@ view_df = df[df["region"].isin(sel_regions)] if sel_regions else df
 st.markdown(
     """
     <div style="background:linear-gradient(135deg,#1b5e3a,#2e7d52);color:#fff;padding:1.25rem 1.5rem;border-radius:14px;margin-bottom:0.8rem;">
-        <h1 style="margin:0;color:#fff;font-size:1.75rem;">የኢትዮጵያ የግብርና ምርት ገበያ ምድብ</h1>
+        <h1 style="margin:0;color:#fff;font-size:1.75rem;">የኢትዮጵያ የግብርና ምርት ገበያ ምድብ | Ethiopian Agri-Product Market Groups</h1>
         <p style="margin:0.25rem 0 0;color:#e6f4ec;">97 ገበያዎች • 58 ምርቶች • 10 ክልሎች (አማርኛ UI → እንግሊዝኛ ኮድ)</p>
     </div>
     """,
