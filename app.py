@@ -254,7 +254,6 @@ VIEWS = [
     "ሙሉ መረጃ በሰንጠረዥ (All table data)",
 ]
 
-st.session_state.setdefault("email_messages", [])
 # ---------- Top-Right Red Email Notification ----------
 msg_list = st.session_state.get("email_messages", [])
 msg_count = len(msg_list)
