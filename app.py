@@ -110,7 +110,7 @@ PRODUCT_AM = {
     "Teff (white)": "ነጭ ጤፍ",
     "Tomatoes": "ቲማቲም",
     "Wheat": "ስንዴ",
-    "Wheat (food aid)": "ስንዴ (imp)",
+    "Wheat (food aid)": "ስንዴ (እርዳታ)",
     "Wheat (white)": "ነጭ ስንዴ",
     "Wheat flour": "የስንዴ ዱቄት",
 }
@@ -256,6 +256,120 @@ VIEWS = [
 
 st.session_state.setdefault("email_messages", [])
 st.session_state.setdefault("uploader_nonce", 0)
+
+# ---------- Light Theme CSS (Prevents black page/containers) ----------
+st.markdown(
+    """
+    <style>
+        :root { color-scheme: light; }
+        html, body, .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stAppViewContainer"] > .main,
+        section.main, .block-container {
+            background: linear-gradient(180deg, #f4f8f5 0%, #eaf1ec 55%, #f8faf8 100%) !important;
+            color: #142219 !important;
+        }
+        [data-testid="stHeader"] {
+            background: rgba(244, 248, 245, 0.92) !important;
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid #d5e2d8;
+        }
+        [data-testid="stSidebar"], [data-testid="stSidebarContent"] {
+            background: linear-gradient(180deg, #ffffff 0%, #f1f6f2 100%) !important;
+            color: #142219 !important;
+            border-right: 1px solid #d3e0d6;
+        }
+        [data-testid="stSidebar"] label,
+        [data-testid="stSidebar"] p,
+        [data-testid="stSidebar"] span,
+        .stMarkdown, .stMarkdown p, .stMarkdown li, label {
+            color: #142219 !important;
+        }
+        .hero-banner {
+            background: linear-gradient(125deg, #14532d 0%, #1b5e3a 52%, #2f855a 100%);
+            color: #ffffff !important;
+            padding: 1.55rem 1.8rem;
+            border-radius: 18px;
+            margin-bottom: 1rem;
+            box-shadow: 0 12px 28px rgba(20, 83, 45, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        .hero-banner h1 {
+            margin: 0 0 0.35rem 0;
+            font-size: 1.9rem;
+            font-weight: 700;
+            color: #ffffff !important;
+        }
+        .hero-banner p {
+            margin: 0;
+            color: #e6f6ec !important;
+            font-size: 1.02rem;
+        }
+        .hero-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.85rem;
+        }
+        .hero-badge {
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffffff !important;
+            padding: 0.28rem 0.7rem;
+            border-radius: 999px;
+            font-size: 0.84rem;
+            font-weight: 600;
+        }
+        .surface-card {
+            background: #ffffff !important;
+            border: 1px solid #d4e1d7;
+            border-radius: 14px;
+            padding: 1rem 1.25rem;
+            margin: 0.65rem 0 1rem 0;
+            box-shadow: 0 4px 14px rgba(20, 34, 25, 0.05);
+            color: #142219 !important;
+        }
+        .advice-card {
+            background: #edf8f1 !important;
+            border: 1px solid #b7dfc6;
+            border-left: 5px solid #1b5e3a;
+            border-radius: 12px;
+            padding: 0.95rem 1.2rem;
+            margin: 0.65rem 0 1rem 0;
+            color: #13311f !important;
+        }
+        div[data-testid="stMetric"] {
+            background: #ffffff !important;
+            border: 1px solid #cfe0d4;
+            padding: 0.9rem 1.05rem;
+            border-radius: 14px;
+            box-shadow: 0 3px 10px rgba(20, 34, 25, 0.04);
+        }
+        div[data-testid="stMetric"] label,
+        div[data-testid="stMetric"] div {
+            color: #142219 !important;
+        }
+        div[data-testid="stExpander"],
+        div[data-testid="stPopoverBody"] {
+            background: #ffffff !important;
+            color: #142219 !important;
+            border-radius: 12px;
+        }
+        .stButton > button, .stDownloadButton > button, .stLinkButton > a {
+            background: #ffffff !important;
+            color: #14532d !important;
+            border: 1px solid #86b89a !important;
+            border-radius: 10px !important;
+            font-weight: 600 !important;
+        }
+        .stButton > button:hover, .stDownloadButton > button:hover, .stLinkButton > a:hover {
+            background: #1b5e3a !important;
+            color: #ffffff !important;
+            border-color: #1b5e3a !important;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 def _lookup_en(val, mapping_am_to_en, mapping_en_to_am):
@@ -454,9 +568,15 @@ view_df = df[df["region"].isin(sel_regions)] if sel_regions else df
 # ---------- Header & Upload Alert ----------
 st.markdown(
     """
-    <div style="background:linear-gradient(135deg,#1b5e3a,#2e7d52);color:#fff;padding:1.25rem 1.5rem;border-radius:14px;margin-bottom:0.8rem;">
-        <h1 style="margin:0;color:#fff;font-size:1.75rem;">የኢትዮጵያ የግብርና ምርት ገበያ ምድብ | Ethiopian Agri-Product Market Groups</h1>
-        <p style="margin:0.25rem 0 0;color:#e6f4ec;">97 ገበያዎች • 58 ምርቶች • 10 ክልሎች (አማርኛ UI → እንግሊዝኛ ኮድ)</p>
+    <div class="hero-banner">
+        <h1>የኢትዮጵያ የግብርና ምርት ገበያ ምድብ</h1>
+        <p>የዋጋ ለውጥን፣ የዝናብ መዛባትን እና ከአዲስ አበባ ያለውን ርቀት በመተንተን የገበያ ቡድኖችን ያወዳድሩ።</p>
+        <div class="hero-badges">
+            <span class="hero-badge">97 Markets</span>
+            <span class="hero-badge">58 Products</span>
+            <span class="hero-badge">10 Regions</span>
+            <span class="hero-badge">Amharic UI → English Code</span>
+        </div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -531,15 +651,19 @@ if choice == VIEWS[0]:
         sel_label = GROUP_LABEL.get(cl, f"ቡድን {cl}")
         seg_avg = df[df["cluster"] == cl][FEATURES].mean()
         st.subheader(f"{product_label(sel_product_en)} በ{market_label(sel_market_en)}")
-        st.info(GROUP_ADVICE.get(cl, ""))
+        st.markdown(f'<div class="advice-card"><strong>ምክር (Advice):</strong> {GROUP_ADVICE.get(cl, "")}</div>', unsafe_allow_html=True)
         chart_df = view_df.groupby("group_label", as_index=False)["price_volatility"].mean()
         bars = (
             alt.Chart(chart_df)
-            .mark_bar()
+            .mark_bar(cornerRadiusTopRight=6, cornerRadiusBottomRight=6)
             .encode(
                 x=alt.X("price_volatility:Q", title="Mean price volatility"),
                 y=alt.Y("group_label:N", sort="-x", title=None, axis=alt.Axis(labelLimit=600)),
-                color=alt.condition(alt.FieldEqualPredicate(field="group_label", equal=sel_label), alt.value("#d97706"), alt.value("#9fb8a7")),
+                color=alt.condition(
+                    alt.FieldEqualPredicate(field="group_label", equal=sel_label),
+                    alt.value("#d97706"),
+                    alt.value("#2e7d52"),
+                ),
             )
             .properties(height=60 + 45 * len(chart_df))
         )
@@ -557,14 +681,18 @@ elif choice == VIEWS[1]:
     with c1:
         counts = view_df["group_en"].value_counts()
         fig, ax = plt.subplots(figsize=(6, 4))
+        fig.patch.set_facecolor("#ffffff")
+        ax.set_facecolor("#ffffff")
         ax.pie(counts.values, autopct="%1.0f%%", startangle=140, colors=PALETTE[: len(counts)], wedgeprops=dict(width=0.45, edgecolor="white"))
         ax.legend(counts.index, loc="center left", bbox_to_anchor=(1, 0.5), fontsize=7)
         st.pyplot(fig)
         plt.close(fig)
     with c2:
         fig, ax = plt.subplots(figsize=(6, 4))
+        fig.patch.set_facecolor("#ffffff")
+        ax.set_facecolor("#ffffff")
         for idx, (g_name, g) in enumerate(view_df.groupby("group_en")):
-            ax.scatter(g["dist_addis_km"], g["price_volatility"], label=g_name, alpha=0.75, s=28, color=PALETTE[idx % len(PALETTE)])
+            ax.scatter(g["dist_addis_km"], g["price_volatility"], label=g_name, alpha=0.8, s=28, color=PALETTE[idx % len(PALETTE)])
         ax.set_xlabel("Distance from Addis Ababa (km)")
         ax.set_ylabel("Mean price volatility")
         ax.legend(fontsize=7)
@@ -575,7 +703,8 @@ else:
     st.download_button("መረጃውን አውርድ", view_df.to_csv(index=False).encode("utf-8"), "filtered_market_groups.csv", "text/csv")
 
 st.markdown(
-    f'<div style="background:#fff;border:1px solid #d7e2da;border-radius:12px;padding:1rem;margin-top:1.5rem;">'
-    f'<strong>{html.escape(contact_org)}</strong> | {html.escape(contact_email)} | {html.escape(contact_phone)}</div>',
+    f'<div class="surface-card">'
+    f'<strong>{html.escape(contact_org)}</strong> &nbsp;|&nbsp; '
+    f'{html.escape(contact_email)} &nbsp;|&nbsp; {html.escape(contact_phone)}</div>',
     unsafe_allow_html=True,
 )
