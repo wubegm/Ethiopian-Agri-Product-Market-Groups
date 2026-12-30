@@ -586,7 +586,7 @@ def logout_owner():
 
 def render_owner_auth():
     if st.session_state.get("owner"):
-        st.sidebar.success("የባለቤት ሁነታ (Owner mode)")
+        st.sidebar.success("የባለቤት ገጽ(Owner Page)")
         if st.sidebar.button("ውጣ (Logout)", key="logout_owner_btn"):
             logout_owner()
         return True
@@ -763,9 +763,9 @@ if is_uploaded_source:
     st.warning(f"⚠️ ፋይል ተሰቅሏል: {source_label} ({len(view_df):,} ረድፎች — በዚህ session ብቻ)")
 
 # ---------- Users CSV Upload Section ----------
-with st.expander("📤 CSV ፋይል ይጫኑ (Upload CSV - Users)", expanded=False):
+with st.expander("📤 ፋይል ይጫኑ (Upload file)", expanded=False):
     user_csv = st.file_uploader(
-        "የገበያ CSV ፋይል ይምረጡ",
+        "የገበያ ፋይል ይምረጡ",
         type="csv",
         key=f"users_csv_uploader_{st.session_state['uploader_nonce']}",
     )
