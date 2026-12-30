@@ -179,7 +179,14 @@ def db_insert_message(payload: dict) -> int:
 def db_fetch_messages():
     with _db_conn() as conn:
         rows = conn.execute("SELECT * FROM email_messages ORDER BY id ASC").fetchall()
-    return [dict(r) for r in rows]
+    result = []
+    for r in rows:
+        item = dict(r)
+        item["from"] = item.get("sender") or item.get("from") or ""
+        item["subject"] = item.get("subject") or ""
+        item["message"] = item.get("message") or ""
+        result.append(item)
+    return result
 
 
 def db_fetch_replies():
