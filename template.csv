@@ -1,0 +1,2 @@
+market,product,category,region,price_volatility,price_trend_yr,rain_anomaly_mean,rain_anomaly_sd,dist_addis_km
+Example market,Wheat flour,cereals and tubers,Tigray,0.31,0.15,0.01,0.43,340
