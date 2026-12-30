@@ -252,6 +252,7 @@ def focus_inbox_message(msg_id: int):
     st.session_state["scroll_to_msg_id"] = msg_id
     db_mark_read(msg_id)
 
+
 st.markdown(
     """
     <style>
@@ -293,38 +294,25 @@ st.markdown(
             color: #142219 !important;
         }
         .st-key-top_notif_btn {
-            position: fixed !important; top: 3.4rem !important; right: 1.25rem !important;
-            z-index: 1000050 !important; width: auto !important;
+            position: fixed !important;
+            top: 3.4rem !important;
+            right: 1.25rem !important;
+            z-index: 1000050 !important;
+            width: auto !important;
         }
         .st-key-top_notif_btn > button {
-            border-radius: 999px !important; padding: 0.4rem 0.95rem !important; font-weight: 700 !important;
+            border-radius: 999px !important;
+            padding: 0.4rem 0.95rem !important;
+            font-weight: 700 !important;
         }
-        .st-key-top_notif_btn.notif-alert > button { background-color: #dc2626 !important; color: #fff !important; }
-        .st-key-top_notif_btn.notif-idle > button { background-color: #334155 !important; color: #fff !important; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-        .summary-label {
-            font-size: 0.95rem;
-            color: #374151;
-            margin-bottom: 0.2rem;
+        .st-key-top_notif_btn.notif-alert > button {
+            background-color: #dc2626 !important;
+            color: #fff !important;
         }
-        .summary-value {
-            font-size: 1rem;
-            font-weight: 700;
-            color: #142219;
+        .st-key-top_notif_btn.notif-idle > button {
+            background-color: #334155 !important;
+            color: #fff !important;
         }
-        .st-key-top_notif_btn {
-            position: fixed !important; top: 3.4rem !important; right: 1.25rem !important;
-            z-index: 1000050 !important; width: auto !important;
-        }
-        .st-key-top_notif_btn > button {
-            border-radius: 999px !important; padding: 0.4rem 0.95rem !important; font-weight: 700 !important;
-        }
-        .st-key-top_notif_btn.notif-alert > button { background-color: #dc2626 !important; color: #fff !important; }
-        .st-key-top_notif_btn.notif-idle > button { background-color: #334155 !important; color: #fff !important; }
     </style>
     """,
     unsafe_allow_html=True,
