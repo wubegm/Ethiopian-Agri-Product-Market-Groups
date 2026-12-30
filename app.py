@@ -107,6 +107,7 @@ for k, v in {
     "owner": False,
     "owner_pwd_nonce": 0,
     "owner_auth_error": "",
+    "last_email_sent_notice": None,
     "uploader_nonce": 0,
     "user_upload_data": None,
     "user_upload_name": "",
@@ -149,6 +150,30 @@ def init_db():
 
 
 init_db()
+
+
+def db_insert_message(payload: dict) -> int:
+    with _db_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO email_messages (
+                time, sender, market_am, market_en, product_am, product_en,
+                subject, message, is_read, smtp_status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            """,
+            (
+                payload["time"],
+                payload["from"],
+                payload["market_am"],
+                payload["market_en"],
+                payload["product_am"],
+                payload["product_en"],
+                payload["subject"],
+                payload["message"],
+                payload.get("smtp_status", "saved"),
+            ),
+        )
+        return int(cur.lastrowid)
 
 
 def db_fetch_messages():
@@ -236,6 +261,23 @@ st.markdown(
             color: #ffffff !important; padding: 1.4rem 1.7rem; border-radius: 16px; margin-bottom: 1rem;
         }
         .hero-banner h1, .hero-banner p { color: #ffffff !important; margin: 0; }
+        .summary-card {
+            background: #ffffff;
+            border: 1px solid #cfe0d4;
+            border-radius: 12px;
+            padding: 0.75rem 0.95rem;
+            box-shadow: 0 2px 8px rgba(20, 34, 25, 0.04);
+        }
+        .summary-label {
+            font-size: 0.95rem;
+            color: #374151;
+            margin-bottom: 0.2rem;
+        }
+        .summary-value {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #142219;
+        }
         .st-key-top_notif_btn {
             position: fixed !important; top: 3.4rem !important; right: 1.25rem !important;
             z-index: 1000050 !important; width: auto !important;
@@ -325,14 +367,14 @@ def adapt_and_normalize(data: pd.DataFrame, reference_df: pd.DataFrame | None = 
 def render_owner_auth():
     if st.session_state.get("owner"):
         st.sidebar.success("የባለቤት ሁነታ (Owner mode)")
-        if st.sidebar.button("ውጣ (Logout)", key="logout_owner_btn"):
+        if st.sidebar.button("ይውጡ", key="logout_owner_btn"):
             st.session_state["owner"] = False
             st.rerun()
         return True
     pwd_key = f"owner_pwd_input_{st.session_state['owner_pwd_nonce']}"
     with st.sidebar.form("owner_login_form"):
         pwd = st.text_input("Owner password", type="password", key=pwd_key)
-        if st.form_submit_button("ግባ (Login)", width="stretch"):
+        if st.form_submit_button("ይግቡ", width="stretch"):
             expected = _secret_or_env("OWNER_PASSWORD")
             if expected and pwd == expected:
                 st.session_state["owner"] = True
@@ -447,16 +489,73 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+contact_org = _secret_or_env("CONTACT_ORG", "የገበያ መረጃ ማዕከል (Market Insights)")
+contact_email = _secret_or_env("CONTACT_EMAIL", "owner@example.com")
+contact_phone = _secret_or_env("CONTACT_PHONE", "+251 900 000 000")
+
+with st.expander("📞 የመገናኛ መረጃ (Contact details)", expanded=False):
+    st.markdown(
+        f"**ድርጅት (Organization):** {html.escape(contact_org)}  \n"
+        f"**ኢሜይል (Email):** `{html.escape(contact_email)}`  \n"
+        f"**ስልክ ቁጥር (Phone):** {html.escape(contact_phone)}"
+    )
+
 tpl_bytes = open(TEMPLATE_FILE, "rb").read() if os.path.exists(TEMPLATE_FILE) else TEMPLATE_SAMPLE_CSV.encode("utf-8")
-st.download_button("📄 ቴምፕሌት አውርድ (XX/ባዶ የሚቀበል)", tpl_bytes, file_name="template.csv", mime="text/csv", width="stretch")
+st.download_button("📄 ቴምፕሌት ያውርዱ (XX/ባዶ የሚቀበል)", tpl_bytes, file_name="template.csv", mime="text/csv", width="stretch")
 
 if PUBLIC_UPLOAD and not owner_active:
     with st.expander("📤 CSV ፋይል ይጫኑ (XX ወይም ባዶ ቢሆን ሲስተሙ ይሞላል)", expanded=False):
         user_csv = st.file_uploader("የገበያ CSV ፋይል ይምረጡ", type="csv", key=f"users_csv_{st.session_state['uploader_nonce']}")
-        if st.button("⬆️ ፋይሉን አስገባ", key="users_upload_btn", width="stretch") and user_csv is not None:
+        if st.button("⬆️ ፋይሉን ያስገቡ", key="users_upload_btn", width="stretch") and user_csv is not None:
             parsed = adapt_and_normalize(pd.read_csv(user_csv, dtype=str), reference_df=df)
             st.session_state["user_upload_data"] = parsed
             st.session_state["user_upload_name"] = user_csv.name
+            st.rerun()
+
+    sent_notice = st.session_state.get("last_email_sent_notice")
+    if sent_notice:
+        n_col1, n_col2 = st.columns([5, 1])
+        n_col1.success(f"✅ መልዕክትዎ ተቀምጧል ({sent_notice['time']}) — ርዕስ: {sent_notice['subject']}")
+        if sent_notice.get("mailto_url"):
+            st.link_button("በኢሜይል መተግበሪያ ይክፈቱ", sent_notice["mailto_url"])
+        if n_col2.button("ይዝጉ", key="dismiss_sent_notice_btn", width="stretch"):
+            st.session_state["last_email_sent_notice"] = None
+            st.rerun()
+
+    with st.expander("✉️ ለባለቤት ኢሜይል ይላኩ", expanded=False):
+        with st.form("user_inquiry_form", clear_on_submit=True):
+            sender_email = st.text_input("የእርስዎ ኢሜይል (Your email)")
+            inquiry_subject = st.text_input("ርዕስ (Subject)", value=f"የገበያ ጥያቄ :- {sel_market_en} - {sel_product_en}")
+            inquiry_body = st.text_area("መልዕክት (Message)", height=100)
+            submitted = st.form_submit_button("መልዕክት ይላኩ", width="stretch")
+        if submitted:
+            now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+            clean_sender = (sender_email or "anonymous@user.local").strip()
+            clean_subject = (inquiry_subject or "Market inquiry").strip()
+            clean_body = (inquiry_body or "").strip()
+            db_insert_message(
+                {
+                    "time": now_str,
+                    "from": clean_sender,
+                    "market_am": market_label(sel_market_en),
+                    "market_en": sel_market_en,
+                    "product_am": product_label(sel_product_en),
+                    "product_en": sel_product_en,
+                    "subject": clean_subject,
+                    "message": clean_body,
+                    "smtp_status": "saved_in_db",
+                }
+            )
+            mailto_url = (
+                f"mailto:{urllib.parse.quote(contact_email)}"
+                f"?subject={urllib.parse.quote(clean_subject)}"
+                f"&body={urllib.parse.quote(clean_body)}"
+            )
+            st.session_state["last_email_sent_notice"] = {
+                "time": now_str,
+                "subject": clean_subject,
+                "mailto_url": mailto_url,
+            }
             st.rerun()
 
 if owner_active:
@@ -466,10 +565,10 @@ if owner_active:
             st.info("እስካሁን በ inbox_store.db ውስጥ የተቀመጠ መልዕክት የለም።")
         else:
             c1, c2 = st.columns(2)
-            if c1.button("ሁሉንም እንደተነበበ ምልክት አድርግ", width="stretch"):
+            if c1.button("ሁሉንም እንደተነበበ ምልክት ያድርጉ", width="stretch"):
                 db_mark_all_read()
                 st.rerun()
-            if c2.button("ሁሉንም መልዕክቶች አጽዳ", width="stretch"):
+            if c2.button("ሁሉንም መልዕክቶች ያጽዱ", width="stretch"):
                 db_clear_all()
                 st.rerun()
             for m in reversed(msg_list):
@@ -482,23 +581,22 @@ if owner_active:
                 reply_subject = f"Re: {m['subject']}"
                 mailto_href = f"mailto:{urllib.parse.quote(m['from'])}?subject={urllib.parse.quote(reply_subject)}&body={urllib.parse.quote(reply_text or '')}"
                 b1, b2 = st.columns([1.4, 1.0])
-                label = "መልስ አስቀምጥና ላክ (Resend)" if resend_ready else "መልስ አስቀምጥ (Resend key missing)"
+                label = "መልስ ያስቀምጡና ይላኩ (Resend)" if resend_ready else "መልስ ያስቀምጡ (Resend ቁልፍ የለም)"
                 if b1.button(label, key=f"send_{mid}", width="stretch"):
                     ok, status_msg = send_resend_email(m["from"], reply_subject, reply_text, _secret_or_env("RESEND_FROM", "onboarding@resend.dev"))
                     db_save_reply(mid, reply_text, status_msg)
                     st.rerun()
-                b2.link_button("mailto", mailto_href, width="stretch")
+                b2.link_button("በኢሜይል መልስ ይላኩ", mailto_href, width="stretch")
 
-# ---------- Market Condition / Analysts / Full Table ----------
 selected_row = view_df[(view_df["product"] == sel_product_en) & (view_df["market"] == sel_market_en)]
 row_ref = selected_row.iloc[0] if not selected_row.empty else view_df.iloc[0]
 cluster_id = int(row_ref.get("cluster", -1))
 
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("የተመረጠ ምርት", product_label(sel_product_en))
-m2.metric("የተመረጠ ገበያ", market_label(sel_market_en))
-m3.metric("የዋጋ ለውጥ (Volatility)", f"{float(row_ref['price_volatility']):.3f}")
-m4.metric("ከአዲስ አበባ ርቀት", f"{float(row_ref['dist_addis_km']):.0f} km")
+m1.markdown(f'<div class="summary-card"><div class="summary-label">የተመረጠ ምርት</div><div class="summary-value">{html.escape(product_label(sel_product_en))}</div></div>', unsafe_allow_html=True)
+m2.markdown(f'<div class="summary-card"><div class="summary-label">የተመረጠ ገበያ</div><div class="summary-value">{html.escape(market_label(sel_market_en))}</div></div>', unsafe_allow_html=True)
+m3.markdown(f'<div class="summary-card"><div class="summary-label">የዋጋ ለውጥ (Volatility)</div><div class="summary-value">{float(row_ref["price_volatility"]):.3f}</div></div>', unsafe_allow_html=True)
+m4.markdown(f'<div class="summary-card"><div class="summary-label">ከአዲስ አበባ ርቀት</div><div class="summary-value">{float(row_ref["dist_addis_km"]):.0f} km</div></div>', unsafe_allow_html=True)
 
 st.info(f"**ቡድን:** {GROUP_LABEL.get(cluster_id, 'ያልተመደበ')} — {GROUP_ADVICE.get(cluster_id, '')}")
 
