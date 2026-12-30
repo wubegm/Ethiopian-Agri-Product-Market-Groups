@@ -782,11 +782,12 @@ if owner_active:
                 key=f"reply_box_{mid}",
                 height=90,
             )
-            mailto_href = (
-                f"mailto:{urllib.parse.quote(m['from'])}"
-                f"?subject={urllib.parse.quote(f'Re: {m[\"subject\"]}')}"
-                f"&body={urllib.parse.quote(reply_text or '')}"
-            )
+            reply_subject = f"Re: {m['subject']}"
+mailto_href = (
+    f"mailto:{urllib.parse.quote(m['from'])}"
+    f"?subject={urllib.parse.quote(reply_subject)}"
+    f"&body={urllib.parse.quote(reply_text or '')}"
+)
             b1, b2, b3 = st.columns([1.5, 1.1, 0.8])
             send_label = "መልስ አስቀምጥና ላክ (Resend)" if resend_ready else "መልስ አስቀምጥ (Resend key missing)"
             if b1.button(send_label, key=f"send_reply_{mid}", width="stretch"):
