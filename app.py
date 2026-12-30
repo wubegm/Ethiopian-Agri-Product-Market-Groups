@@ -1,7 +1,10 @@
 import html
 import os
+import smtplib
+import sqlite3
 import urllib.parse
 from datetime import datetime
+from email.message import EmailMessage
 
 import altair as alt
 import matplotlib.pyplot as plt
@@ -16,6 +19,7 @@ st.set_page_config(page_title="የገበያ ቡድኖች | Market Groups", layou
 # ---------- Settings ----------
 PUBLIC_UPLOAD = True
 TEMPLATE_FILE = "template.csv"
+DB_FILE = os.environ.get("INBOX_DB_FILE", "inbox_store.db")
 DEFAULT_FILES = [
     "Ethiopia Agricultural Products Market data.csv",
     "Customer_Insights_Dashboard_filled.csv",
@@ -257,13 +261,202 @@ VIEWS = [
 st.session_state.setdefault("owner", False)
 st.session_state.setdefault("owner_pwd_nonce", 0)
 st.session_state.setdefault("owner_auth_error", "")
-st.session_state.setdefault("email_messages", [])
-st.session_state.setdefault("email_replies", {})
-st.session_state.setdefault("email_read_ids", set())
 st.session_state.setdefault("last_email_sent_notice", None)
 st.session_state.setdefault("uploader_nonce", 0)
 st.session_state.setdefault("user_upload_data", None)
 st.session_state.setdefault("user_upload_name", "")
+
+
+# ---------- Persistent SQLite Inbox ----------
+def _db_conn():
+    conn = sqlite3.connect(DB_FILE, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    with _db_conn() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS email_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                time TEXT NOT NULL,
+                sender TEXT NOT NULL,
+                market_am TEXT NOT NULL,
+                market_en TEXT NOT NULL,
+                product_am TEXT NOT NULL,
+                product_en TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                message TEXT NOT NULL,
+                is_read INTEGER NOT NULL DEFAULT 0,
+                smtp_status TEXT NOT NULL DEFAULT 'pending'
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS email_replies (
+                msg_id INTEGER PRIMARY KEY,
+                time TEXT NOT NULL,
+                reply TEXT NOT NULL,
+                smtp_status TEXT NOT NULL DEFAULT 'saved'
+            )
+            """
+        )
+
+
+init_db()
+
+
+def db_insert_message(payload: dict) -> int:
+    with _db_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO email_messages (
+                time, sender, market_am, market_en, product_am, product_en,
+                subject, message, is_read, smtp_status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            """,
+            (
+                payload["time"],
+                payload["from"],
+                payload["market_am"],
+                payload["market_en"],
+                payload["product_am"],
+                payload["product_en"],
+                payload["subject"],
+                payload["message"],
+                payload.get("smtp_status", "saved"),
+            ),
+        )
+        return int(cur.lastrowid)
+
+
+def db_update_smtp_status(msg_id: int, status: str):
+    with _db_conn() as conn:
+        conn.execute("UPDATE email_messages SET smtp_status = ? WHERE id = ?", (status, msg_id))
+
+
+def db_fetch_messages() -> list[dict]:
+    with _db_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, time, sender, market_am, market_en, product_am, product_en,
+                   subject, message, is_read, smtp_status
+            FROM email_messages
+            ORDER BY id ASC
+            """
+        ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "time": r["time"],
+            "from": r["sender"],
+            "market_am": r["market_am"],
+            "market_en": r["market_en"],
+            "product_am": r["product_am"],
+            "product_en": r["product_en"],
+            "subject": r["subject"],
+            "message": r["message"],
+            "is_read": bool(r["is_read"]),
+            "smtp_status": r["smtp_status"],
+        }
+        for r in rows
+    ]
+
+
+def db_fetch_replies() -> dict[int, dict]:
+    with _db_conn() as conn:
+        rows = conn.execute("SELECT msg_id, time, reply, smtp_status FROM email_replies").fetchall()
+    return {
+        r["msg_id"]: {"time": r["time"], "reply": r["reply"], "smtp_status": r["smtp_status"]}
+        for r in rows
+    }
+
+
+def db_mark_read(msg_id: int):
+    with _db_conn() as conn:
+        conn.execute("UPDATE email_messages SET is_read = 1 WHERE id = ?", (msg_id,))
+
+
+def db_mark_all_read():
+    with _db_conn() as conn:
+        conn.execute("UPDATE email_messages SET is_read = 1")
+
+
+def db_save_reply(msg_id: int, reply_text: str, smtp_status: str):
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    with _db_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO email_replies (msg_id, time, reply, smtp_status)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(msg_id) DO UPDATE SET
+                time = excluded.time,
+                reply = excluded.reply,
+                smtp_status = excluded.smtp_status
+            """,
+            (msg_id, now_str, reply_text, smtp_status),
+        )
+        conn.execute("UPDATE email_messages SET is_read = 1 WHERE id = ?", (msg_id,))
+
+
+def db_clear_all():
+    with _db_conn() as conn:
+        conn.execute("DELETE FROM email_replies")
+        conn.execute("DELETE FROM email_messages")
+
+
+# ---------- Real SMTP Sender ----------
+def _secret_or_env(key: str, default: str = "") -> str:
+    try:
+        val = st.secrets.get(key, None)
+        if val is not None and str(val).strip() != "":
+            return str(val).strip()
+    except Exception:
+        pass
+    return os.environ.get(key, default).strip()
+
+
+def send_smtp_email(to_addr: str, subject: str, body: str, reply_to: str = "") -> tuple[bool, str]:
+    host = _secret_or_env("SMTP_HOST")
+    user = _secret_or_env("SMTP_USER")
+    password = _secret_or_env("SMTP_PASS")
+    from_addr = _secret_or_env("SMTP_FROM", user)
+    port_raw = _secret_or_env("SMTP_PORT", "587")
+    use_tls_raw = _secret_or_env("SMTP_USE_TLS", "true").lower()
+
+    if not host or not user or not password or not from_addr:
+        return False, "SMTP አልተዋቀረም (Saved to DB only; configure SMTP_* in secrets.toml)."
+
+    try:
+        port = int(port_raw)
+    except ValueError:
+        port = 587
+
+    msg = EmailMessage()
+    msg["From"] = from_addr
+    msg["To"] = to_addr
+    msg["Subject"] = subject
+    if reply_to:
+        msg["Reply-To"] = reply_to
+    msg.set_content(body)
+
+    try:
+        if port == 465 and use_tls_raw == "false":
+            with smtplib.SMTP_SSL(host, port, timeout=15) as server:
+                server.login(user, password)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(host, port, timeout=15) as server:
+                if use_tls_raw in ("true", "1", "yes"):
+                    server.starttls()
+                server.login(user, password)
+                server.send_message(msg)
+        return True, "Sent via SMTP"
+    except Exception as exc:
+        return False, f"SMTP error: {exc}"
+
 
 # ---------- Light Theme CSS + Notification CSS ----------
 st.markdown(
@@ -384,7 +577,6 @@ st.markdown(
             border-color: #1b5e3a !important;
         }
 
-        /* 1. Owner password input box */
         [data-testid="stTextInput"] div[data-baseweb="input"],
         [data-testid="stTextInput"] div[data-baseweb="base-input"],
         [data-testid="stTextInput"] input {
@@ -400,7 +592,6 @@ st.markdown(
             color: #14532d !important;
         }
 
-        /* 2. Sidebar loaded/success alert box */
         [data-testid="stSidebar"] [data-testid="stAlert"],
         [data-testid="stSidebar"] [data-testid="stAlert"] > div {
             background-color: #e6f4ea !important;
@@ -413,7 +604,6 @@ st.markdown(
             color: #14532d !important;
         }
 
-        /* 3. Email popover trigger button */
         [data-testid="stPopover"] > button,
         [data-testid="stPopover"] button {
             background-color: #ffffff !important;
@@ -440,7 +630,6 @@ st.markdown(
             fill: #ffffff !important;
         }
 
-        /* Fixed top-right email notification pill (owner only) */
         .notif-bar-fixed {
             position: fixed;
             top: 3.4rem;
@@ -574,7 +763,7 @@ def get_owner_password():
     try:
         return str(st.secrets["OWNER_PASSWORD"])
     except Exception:
-        return ""
+        return os.environ.get("OWNER_PASSWORD", "")
 
 
 def logout_owner():
@@ -695,12 +884,13 @@ sel_market_en = st.sidebar.selectbox("ገበያ (Market)", markets_en, format_fu
 sel_regions = st.sidebar.multiselect("ክልል (Region, optional)", sorted(df["region"].dropna().unique()))
 view_df = df[df["region"].isin(sel_regions)] if sel_regions else df
 
-# ---------- Owner-Only Fixed Top-Right Email Notification ----------
-msg_list = st.session_state.get("email_messages", [])
-read_ids = st.session_state.get("email_read_ids", set())
+# ---------- Load Persistent Inbox State ----------
+msg_list = db_fetch_messages()
+replies_map = db_fetch_replies()
 msg_count = len(msg_list)
-unread_count = sum(1 for m in msg_list if m.get("id") not in read_ids)
+unread_count = sum(1 for m in msg_list if not m.get("is_read"))
 
+# ---------- Owner-Only Fixed Top-Right Email Notification ----------
 if owner_active:
     if unread_count > 0:
         latest = msg_list[-1]
@@ -749,7 +939,7 @@ if not owner_active and sent_notice:
     n_col1, n_col2 = st.columns([5, 1])
     n_col1.success(
         f"✅ Email sent! መልዕክትዎ ለባለቤቱ ተልኳል ({sent_notice['time']}) — "
-        f"ርዕስ: {sent_notice['subject']}"
+        f"ርዕስ: {sent_notice['subject']} | ሁኔታ: {sent_notice.get('smtp_status', 'saved')}"
     )
     if sent_notice.get("mailto_url"):
         st.link_button("በኢሜይል መተግበሪያ ክፈት (Open Mail App)", sent_notice["mailto_url"])
@@ -829,7 +1019,7 @@ with act1:
 
             subject = st.text_input("ርዕስ", value=f"የገበያ ጥያቄ፦ {market_custom} - {product_custom}")
             message = st.text_area("መልዕክት", height=90, placeholder="ጥያቄዎን እዚህ ይጻፉ...")
-            submitted = st.form_submit_button("አስቀምጥና አዘጋጅ")
+            submitted = st.form_submit_button("አስቀምጥና ላክ")
 
         if submitted:
             chosen_market = (
@@ -850,11 +1040,8 @@ with act1:
             elif not message.strip():
                 st.error("መልዕክት ያስገቡ።")
             else:
-                existing_ids = [m.get("id", 0) for m in st.session_state["email_messages"]]
-                msg_id = (max(existing_ids) + 1) if existing_ids else 1
                 now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-                st.session_state["email_messages"].append({
-                    "id": msg_id,
+                payload = {
                     "time": now_str,
                     "from": sender_email.strip(),
                     "market_am": chosen_market,
@@ -863,11 +1050,20 @@ with act1:
                     "product_en": prod_en_out,
                     "subject": subject.strip(),
                     "message": message.strip(),
-                })
+                    "smtp_status": "saved",
+                }
+                msg_id = db_insert_message(payload)
                 body_text = (
                     f"From: {sender_email.strip()}\nMarket (EN): {mkt_en_out}\n"
                     f"Product (EN): {prod_en_out}\n\n{message.strip()}"
                 )
+                sent_ok, smtp_msg = send_smtp_email(
+                    to_addr=contact_email.strip(),
+                    subject=subject.strip(),
+                    body=body_text,
+                    reply_to=sender_email.strip(),
+                )
+                db_update_smtp_status(msg_id, smtp_msg)
                 mailto_url = (
                     f"mailto:{urllib.parse.quote(contact_email)}"
                     f"?subject={urllib.parse.quote(subject.strip())}"
@@ -876,6 +1072,7 @@ with act1:
                 st.session_state["last_email_sent_notice"] = {
                     "time": now_str,
                     "subject": subject.strip(),
+                    "smtp_status": smtp_msg if sent_ok else f"Saved in DB ({smtp_msg})",
                     "mailto_url": mailto_url,
                 }
                 st.rerun()
@@ -910,35 +1107,42 @@ if owner_active:
         ):
             ctrl1, ctrl2 = st.columns([1, 1])
             if ctrl1.button("ሁሉንም እንደተነበበ ምልክት አድርግ", key="mark_all_read_btn", width="stretch"):
-                st.session_state["email_read_ids"] = {m["id"] for m in st.session_state["email_messages"]}
+                db_mark_all_read()
                 st.rerun()
             if ctrl2.button("ሁሉንም መልዕክቶች አጽዳ", key="clear_all_emails_btn", width="stretch"):
-                st.session_state["email_messages"] = []
-                st.session_state["email_replies"] = {}
-                st.session_state["email_read_ids"] = set()
+                db_clear_all()
                 st.rerun()
 
-            for item in reversed(st.session_state["email_messages"]):
+            for item in reversed(msg_list):
                 mid = item["id"]
-                is_unread = mid not in st.session_state["email_read_ids"]
+                is_unread = not item.get("is_read")
                 status_badge = "🔴 NEW" if is_unread else "✅ Read"
                 st.markdown(
                     f"**#{mid} [{status_badge}] | ከ:** `{html.escape(item['from'])}` — *{html.escape(item['time'])}*  \n"
                     f"**ገበያ/ምርት:** {html.escape(item['market_am'])} ({html.escape(item['market_en'])}) / "
                     f"{html.escape(item['product_am'])} ({html.escape(item['product_en'])})  \n"
                     f"**ርዕስ:** {html.escape(item['subject'])}  \n"
+                    f"**ሁኔታ:** `{html.escape(item.get('smtp_status', 'saved'))}`  \n"
                     f"**መልዕክት:** {html.escape(item['message'])}"
                 )
                 reply_key = f"reply_text_{mid}"
-                reply_text = st.text_area("መልስ ይጻፉ (Reply)", key=reply_key, height=70)
-                r_col1, r_col2, r_col3 = st.columns([1, 1.4, 1])
-                if r_col1.button("መልስ አስቀምጥ", key=f"save_reply_{mid}"):
-                    st.session_state["email_replies"][mid] = {
-                        "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                        "reply": reply_text.strip(),
-                    }
-                    st.session_state["email_read_ids"].add(mid)
-                    st.success("መልስ ተቀምጧል።")
+                default_reply = replies_map.get(mid, {}).get("reply", "")
+                reply_text = st.text_area("መልስ ይጻፉ (Reply)", value=default_reply, key=reply_key, height=70)
+                r_col1, r_col2, r_col3 = st.columns([1.2, 1.4, 1])
+                if r_col1.button("መልስ አስቀምጥና ላክ (SMTP)", key=f"save_reply_{mid}"):
+                    clean_reply = reply_text.strip()
+                    if not clean_reply:
+                        st.error("መልስ ይጻፉ።")
+                    else:
+                        ok_r, status_r = send_smtp_email(
+                            to_addr=item["from"],
+                            subject=f"Re: {item['subject']}",
+                            body=clean_reply,
+                            reply_to=contact_email.strip(),
+                        )
+                        db_save_reply(mid, clean_reply, status_r)
+                        st.success(f"መልስ ተቀምጧል ({status_r})." if ok_r else f"መልስ በDB ተቀምጧል ({status_r}).")
+                        st.rerun()
                 reply_mailto = (
                     f"mailto:{urllib.parse.quote(item['from'])}"
                     f"?subject={urllib.parse.quote('Re: ' + item['subject'])}"
@@ -946,12 +1150,12 @@ if owner_active:
                 )
                 r_col2.link_button("በኢሜይል መልስ ላክ", reply_mailto)
                 if r_col3.button("ተነቧል", key=f"mark_read_{mid}"):
-                    st.session_state["email_read_ids"].add(mid)
+                    db_mark_read(mid)
                     st.rerun()
-                if mid in st.session_state["email_replies"]:
+                if mid in replies_map:
+                    rep = replies_map[mid]
                     st.caption(
-                        f"የተቀመጠ መልስ ({st.session_state['email_replies'][mid]['time']}): "
-                        f"{st.session_state['email_replies'][mid]['reply']}"
+                        f"የተቀመጠ መልስ ({rep['time']} | {rep['smtp_status']}): {rep['reply']}"
                     )
                 st.divider()
     else:
