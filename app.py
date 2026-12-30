@@ -110,7 +110,7 @@ PRODUCT_AM = {
     "Teff (white)": "ነጭ ጤፍ",
     "Tomatoes": "ቲማቲም",
     "Wheat": "ስንዴ",
-    "Wheat (food aid)": "ስንዴ (እርዳታ)",
+    "Wheat (food aid)": "ስንዴ (imp)",
     "Wheat (white)": "ነጭ ስንዴ",
     "Wheat flour": "የስንዴ ዱቄት",
 }
