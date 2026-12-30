@@ -392,7 +392,7 @@ def adapt_and_normalize(data: pd.DataFrame, reference_df: pd.DataFrame | None = 
 
 def render_owner_auth():
     if st.session_state.get("owner"):
-        st.sidebar.success("የባለቤት ሁነታ (Owner mode)")
+        st.sidebar.success("የባለቤት (Owner)")
         if st.sidebar.button("ይውጡ", key="logout_owner_btn"):
             st.session_state["owner"] = False
             st.rerun()
@@ -400,7 +400,7 @@ def render_owner_auth():
     pwd_key = f"owner_pwd_input_{st.session_state['owner_pwd_nonce']}"
     with st.sidebar.form("owner_login_form"):
         pwd = st.text_input("Owner password", type="password", key=pwd_key)
-        if st.form_submit_button("ይግቡ", width="stretch"):
+        if st.form_submit_button("ይግቡ(login)", width="stretch"):
             expected = _secret_or_env("OWNER_PASSWORD")
             if expected and pwd == expected:
                 st.session_state["owner"] = True
@@ -516,8 +516,8 @@ st.markdown(
 )
 
 contact_org = _secret_or_env("CONTACT_ORG", "የገበያ መረጃ ማዕከል (Market Insights)")
-contact_email = _secret_or_env("CONTACT_EMAIL", "owner@example.com")
-contact_phone = _secret_or_env("CONTACT_PHONE", "+251 900 000 000")
+contact_email = _secret_or_env("CONTACT_EMAIL", "Regist2023doc@gmail.com")
+contact_phone = _secret_or_env("CONTACT_PHONE", "+251 926203758")
 
 with st.expander("📞 የመገናኛ መረጃ (Contact details)", expanded=False):
     st.markdown(
@@ -527,11 +527,11 @@ with st.expander("📞 የመገናኛ መረጃ (Contact details)", expanded=Fa
     )
 
 tpl_bytes = open(TEMPLATE_FILE, "rb").read() if os.path.exists(TEMPLATE_FILE) else TEMPLATE_SAMPLE_CSV.encode("utf-8")
-st.download_button("📄 ቴምፕሌት ያውርዱ (XX/ባዶ የሚቀበል)", tpl_bytes, file_name="template.csv", mime="text/csv", width="stretch")
+st.download_button("📄 ቴምፕሌት ያውርዱ)", tpl_bytes, file_name="template.csv", mime="text/csv", width="stretch")
 
 if PUBLIC_UPLOAD and not owner_active:
-    with st.expander("📤 CSV ፋይል ይጫኑ (XX ወይም ባዶ ቢሆን ሲስተሙ ይሞላል)", expanded=False):
-        user_csv = st.file_uploader("የገበያ CSV ፋይል ይምረጡ", type="csv", key=f"users_csv_{st.session_state['uploader_nonce']}")
+    with st.expander("📤ፋይል ይጫኑ (XX ወይም ባዶ ቢሆን ሲስተሙ ይሞላል)", expanded=False):
+        user_csv = st.file_uploader("የገበያ csv መረጃ ይምረጡ", type="csv", key=f"users_csv_{st.session_state['uploader_nonce']}")
         if st.button("⬆️ ፋይሉን ያስገቡ", key="users_upload_btn", width="stretch") and user_csv is not None:
             parsed = adapt_and_normalize(pd.read_csv(user_csv, dtype=str), reference_df=df)
             st.session_state["user_upload_data"] = parsed
@@ -548,7 +548,7 @@ if PUBLIC_UPLOAD and not owner_active:
             st.session_state["last_email_sent_notice"] = None
             st.rerun()
 
-    with st.expander("✉️ ለባለቤት ኢሜይል ይላኩ", expanded=False):
+    with st.expander("✉️ ለመረጃ ማዕከል ይላኩ ይላኩ", expanded=False):
         with st.form("user_inquiry_form", clear_on_submit=True):
             sender_email = st.text_input("የእርስዎ ኢሜይል (Your email)")
             inquiry_subject = st.text_input("ርዕስ (Subject)", value=f"የገበያ ጥያቄ :- {sel_market_en} - {sel_product_en}")
@@ -586,7 +586,7 @@ if PUBLIC_UPLOAD and not owner_active:
 
 if owner_active:
     resend_ready = bool(_secret_or_env("RESEND_API_KEY"))
-    with st.expander(f"📥 የገቡ የኢሜይል መልዕክቶችና መልስ መስጫ ({msg_count} | {unread_count} unread)", expanded=st.session_state["inbox_expanded"]):
+    with st.expander(f"📥የኢሜይል መልዕክቶችና መልስ መስጫ ({msg_count} | {unread_count} unread)", expanded=st.session_state["inbox_expanded"]):
         if msg_count == 0:
             st.info("እስካሁን በ inbox_store.db ውስጥ የተቀመጠ መልዕክት የለም።")
         else:
@@ -607,12 +607,12 @@ if owner_active:
                 reply_subject = f"Re: {m['subject']}"
                 mailto_href = f"mailto:{urllib.parse.quote(m['from'])}?subject={urllib.parse.quote(reply_subject)}&body={urllib.parse.quote(reply_text or '')}"
                 b1, b2 = st.columns([1.4, 1.0])
-                label = "መልስ ያስቀምጡና ይላኩ (Resend)" if resend_ready else "መልስ ያስቀምጡ (Resend ቁልፍ የለም)"
+                label = "መልስ ይላኩ (Resend)" if resend_ready else "መልስ ያስቀምጡ (Resend ቁልፍ የለም)"
                 if b1.button(label, key=f"send_{mid}", width="stretch"):
                     ok, status_msg = send_resend_email(m["from"], reply_subject, reply_text, _secret_or_env("RESEND_FROM", "onboarding@resend.dev"))
                     db_save_reply(mid, reply_text, status_msg)
                     st.rerun()
-                b2.link_button("በኢሜይል መልስ ይላኩ", mailto_href, width="stretch")
+                b2.link_button("መልስ ይላኩ", mailto_href, width="stretch")
 
 selected_row = view_df[(view_df["product"] == sel_product_en) & (view_df["market"] == sel_market_en)]
 row_ref = selected_row.iloc[0] if not selected_row.empty else view_df.iloc[0]
