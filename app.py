@@ -656,7 +656,7 @@ else:
             break
 
 if df is None:
-    st.info("እባክዎ CSV ፋይል ይጫኑ (Please upload a CSV file to begin).")
+    st.info("ፋይል ይጫኑ (upload file).")
     st.stop()
 
 missing_cols = [c for c in REQUIRED_BASE if c not in df.columns]
@@ -693,7 +693,7 @@ if msg_count > 0:
     title_txt = f"From: {sender} — {html.escape(raw_msg)}"
 else:
     pill_class = "notif-pill idle"
-    pill_text = "ኢሜል ኖቲፊኬሽን"
+    pill_text = "ኢሜል ኖቲፊኬሽን(Email Notification)"
     title_txt = "አዲስ የኢሜይል መልዕክት የለም"
 
 st.markdown(
@@ -718,7 +718,6 @@ st.markdown(
             <span class="hero-badge">97 Markets</span>
             <span class="hero-badge">58 Products</span>
             <span class="hero-badge">10 Regions</span>
-            <span class="hero-badge">Amharic UI → English Code</span>
         </div>
     </div>
     """,
