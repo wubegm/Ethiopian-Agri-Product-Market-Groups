@@ -134,11 +134,9 @@ if is_owner():
     uploaded = st.sidebar.file_uploader("Upload CSV (owner)", type="csv")
 else:
     uploaded = None
-
-    st.sidebar.success(f"ተጭኗል (Loaded): {source_label}")
-    df["group_label"] = df["cluster"].map(lambda c: GROUP_LABEL.get(c, f"ቡድን {c} (Group {c})"))
-    df["group_en"] = df["cluster"].map(lambda c: GROUP_EN.get(c, f"Group {c}"))
-
+st.sidebar.success(f"ተጭኗል (Loaded): {source_label}")
+df["group_label"] = df["cluster"].map(lambda c: GROUP_LABEL.get(c, f"ቡድን {c} (Group {c})"))
+df["group_en"] = df["cluster"].map(lambda c: GROUP_EN.get(c, f"Group {c}"))
     products = sorted(df["product"].dropna().unique())
     sel_product = st.sidebar.selectbox(
         "ምርት (Product)", products, index=products.index("Rice") if "Rice" in products else 0
