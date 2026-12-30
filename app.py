@@ -1,5 +1,7 @@
 import os
 import html
+import urllib.parse
+from datetime import datetime
 
 import altair as alt
 import matplotlib.pyplot as plt
@@ -54,6 +56,9 @@ VIEWS = [
     "ሙሉ መረጃ በሰንጠረዥ (All table data)",
 ]
 
+st.session_state.setdefault("email_messages", [])
+st.session_state.setdefault("uploader_nonce", 0)
+
 
 # ---------- Helpers ----------
 def level_label(v):
@@ -75,7 +80,7 @@ def get_owner_password():
 def is_owner():
     if st.session_state.get("owner"):
         return True
-    pwd = st.sidebar.text_input("Owner password", type="password")
+    pwd = st.sidebar.text_input("Owner password", type="password", key="owner_pwd_input")
     expected = get_owner_password()
     if pwd and expected and pwd == expected:
         st.session_state["owner"] = True
@@ -90,7 +95,6 @@ def load_default(path):
 
 @st.cache_data(show_spinner=False)
 def add_clusters(data: pd.DataFrame) -> pd.DataFrame:
-    """Use the cluster column if present; otherwise compute it from the features."""
     data = data.copy()
     if "cluster" in data.columns and data["cluster"].notna().all():
         data["cluster"] = data["cluster"].astype(int)
@@ -123,16 +127,30 @@ st.sidebar.info(
 )
 
 uploaded_file = None
-if PUBLIC_UPLOAD or is_owner():
-    uploaded_file = st.sidebar.file_uploader("Upload CSV", type="csv")
+owner_active = is_owner()
+if PUBLIC_UPLOAD or owner_active:
+    uploaded_file = st.sidebar.file_uploader(
+        "Upload CSV",
+        type="csv",
+        key=f"csv_uploader_{st.session_state['uploader_nonce']}",
+    )
+    if uploaded_file is not None and st.sidebar.button("ፋይል አጽዳ (Clear upload)"):
+        st.session_state["uploader_nonce"] += 1
+        st.rerun()
+
+if owner_active and st.sidebar.button("ውጣ (Logout owner)"):
+    st.session_state["owner"] = False
+    st.rerun()
 
 df = None
 source_label = None
+is_uploaded_source = False
 
 if uploaded_file is not None:
     try:
         df = pd.read_csv(uploaded_file)
         source_label = uploaded_file.name
+        is_uploaded_source = True
     except Exception:
         st.sidebar.error("ፋይሉን ማንበብ አልተቻለም (Could not read the file).")
 else:
@@ -186,7 +204,7 @@ if view_df.empty:
     st.warning("በዚህ ክልል ምንም መረጃ የለም (No rows match the region filter).")
     st.stop()
 
-# ---------- Header ----------
+# ---------- Styling ----------
 st.markdown(
     """
     <style>
@@ -194,13 +212,18 @@ st.markdown(
         .hero-card {
             background: linear-gradient(135deg, #1b5e3a 0%, #2e7d52 100%);
             color: #ffffff; padding: 1.35rem 1.6rem; border-radius: 14px;
-            margin-bottom: 1rem; box-shadow: 0 6px 18px rgba(22, 34, 27, 0.08);
+            margin-bottom: 0.85rem; box-shadow: 0 6px 18px rgba(22, 34, 27, 0.08);
         }
         .hero-card h1 { margin: 0 0 0.35rem 0; font-size: 1.8rem; color: #ffffff; }
         .hero-card p { margin: 0; color: #e6f4ec; font-size: 1rem; }
+        .top-upload-alert {
+            background: #fffbeb; border: 1px solid #f59e0b; border-left: 6px solid #d97706;
+            color: #451a03; padding: 0.85rem 1.15rem; border-radius: 10px;
+            margin-bottom: 0.9rem; font-size: 0.96rem;
+        }
         .info-box {
             background: #ffffff; border-left: 4px solid #d97706; padding: 0.85rem 1rem;
-            border-radius: 8px; margin: 0.75rem 0 1rem 0; font-size: 0.98rem; color: #16221b;
+            border-radius: 8px; margin: 0.5rem 0 0.9rem 0; font-size: 0.98rem; color: #16221b;
         }
         .advice-box {
             background: #ecf7f0; border-left: 4px solid #1b5e3a; padding: 0.9rem 1.1rem;
@@ -208,7 +231,7 @@ st.markdown(
         }
         .footer-card {
             background: #ffffff; border: 1px solid #d7e2da; border-radius: 12px;
-            padding: 1.1rem 1.4rem; margin-top: 2rem; color: #1f2d25;
+            padding: 1.1rem 1.4rem; margin-top: 1.5rem; color: #1f2d25;
         }
         div[data-testid="stMetric"] {
             background-color: #ffffff; border: 1px solid #c9d6cc;
@@ -223,6 +246,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# ---------- Header ----------
 st.markdown(
     """
     <div class="hero-card">
@@ -234,6 +258,20 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# Top upload alert banner (appears immediately when a user uploads a CSV)
+if is_uploaded_source:
+    mode_txt = "የባለቤት ሁነታ (Owner mode)" if owner_active else "የሕዝብ ሰቀላ (Session upload)"
+    st.markdown(
+        f"""
+        <div class="top-upload-alert">
+            <strong>⚠️ አዲስ ፋይል ተሰቅሏል (File Uploaded):</strong>
+            <code>{html.escape(source_label)}</code> ({len(view_df):,} ረድፎች) — በዚህ session ብቻ ይሠራል፤
+            ለሌሎች ጎብኚዎች አይታይም። [{mode_txt}]
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
 st.markdown(
     """
     <div class="info-box">
@@ -244,11 +282,68 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# ---------- Active action bar (Buttons + Email popover) ----------
 with st.expander("የመገናኛ መረጃ (Contact details: click to edit)", expanded=False):
     cc1, cc2, cc3 = st.columns(3)
     contact_email = cc1.text_input("ኢሜይል (Email)", value="prome68wube@gmail.com")
     contact_phone = cc2.text_input("ስልክ (Phone)", value="+251926203758")
     contact_org = cc3.text_input("ድርጅት (Organization)", value="Ethiopian Agri Market Analytics (WFP HDX based)")
+
+act1, act2, act3 = st.columns([1.2, 1.2, 1.6])
+
+with act1:
+    with st.popover("✉️ ኢሜይል ይላኩ (Email)", width="stretch"):
+        st.markdown("**መልዕክት / ኢሜይል ማስገቢያ (Send an email note)**")
+        with st.form("email_form", clear_on_submit=True):
+            sender_email = st.text_input("የእርስዎ ኢሜይል (Your email)", placeholder="name@example.com")
+            subject = st.text_input("ርዕስ (Subject)", value=f"Market query: {sel_market} - {sel_product}")
+            message = st.text_area("መልዕክት (Message)", height=100, placeholder="ጥያቄዎን ወይም አስተያየትዎን እዚህ ይጻፉ...")
+            submitted = st.form_submit_button("መልዕክት አስቀምጥና አዘጋጅ (Save & Prepare)")
+        if submitted:
+            if not sender_email.strip() or "@" not in sender_email:
+                st.error("እባክዎ ትክክለኛ ኢሜይል ያስገቡ (Enter a valid email address).")
+            elif not message.strip():
+                st.error("እባክዎ መልዕክት ያስገቡ (Enter a message).")
+            else:
+                entry = {
+                    "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                    "from": sender_email.strip(),
+                    "subject": subject.strip(),
+                    "message": message.strip(),
+                }
+                st.session_state["email_messages"].append(entry)
+                mailto_url = (
+                    f"mailto:{urllib.parse.quote(contact_email)}"
+                    f"?subject={urllib.parse.quote(subject.strip())}"
+                    f"&body={urllib.parse.quote(f'From: {sender_email.strip()}\\n\\n{message.strip()}')}"
+                )
+                st.success("መልዕክቱ በsession ውስጥ ተቀምጧል (Saved in session).")
+                st.link_button("በኢሜይል መተግበሪያ ክፈት (Open mail client)", mailto_url)
+
+with act2:
+    if os.path.exists(TEMPLATE_FILE):
+        with open(TEMPLATE_FILE, "rb") as f:
+            st.download_button(
+                "📄 ቴምፕሌት አውርድ (Template)",
+                f.read(),
+                file_name="template.csv",
+                mime="text/csv",
+                width="stretch",
+            )
+    else:
+        st.button("📄 ቴምፕሌት የለም", disabled=True, width="stretch")
+
+with act3:
+    if is_uploaded_source:
+        if st.button("🔄 ወደ ነባሪ ዳታ ተመለስ (Reset upload)", width="stretch"):
+            st.session_state["uploader_nonce"] += 1
+            st.rerun()
+    else:
+        st.caption(f"የተቀመጡ የኢሜይል መልዕክቶች: {len(st.session_state['email_messages'])}")
+
+if st.session_state["email_messages"]:
+    with st.expander(f"የተላኩ/የተቀመጡ የኢሜይል መልዕክቶች ({len(st.session_state['email_messages'])})", expanded=False):
+        st.dataframe(pd.DataFrame(st.session_state["email_messages"]), width="stretch")
 
 # ---------- KPIs ----------
 k1, k2, k3, k4 = st.columns(4)
