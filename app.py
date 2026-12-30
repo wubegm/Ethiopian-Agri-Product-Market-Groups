@@ -366,6 +366,61 @@ st.markdown(
             color: #ffffff !important;
             border-color: #1b5e3a !important;
         }
+                /* 1. Owner password input box */
+        [data-testid="stTextInput"] div[data-baseweb="input"],
+        [data-testid="stTextInput"] div[data-baseweb="base-input"],
+        [data-testid="stTextInput"] input {
+            background-color: #ffffff !important;
+            color: #142219 !important;
+            -webkit-text-fill-color: #142219 !important;
+        }
+        [data-testid="stTextInput"] div[data-baseweb="input"] {
+            border: 1px solid #86b89a !important;
+            border-radius: 10px !important;
+        }
+        [data-testid="stTextInput"] button {
+            color: #14532d !important;
+        }
+
+        /* 2. Sidebar loaded/success alert box */
+        [data-testid="stSidebar"] [data-testid="stAlert"],
+        [data-testid="stSidebar"] [data-testid="stAlert"] > div {
+            background-color: #e6f4ea !important;
+            color: #14532d !important;
+            border: 1px solid #86b89a !important;
+            border-radius: 10px !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stAlert"] p,
+        [data-testid="stSidebar"] [data-testid="stAlert"] span {
+            color: #14532d !important;
+        }
+
+        /* 3. Email popover trigger button */
+        [data-testid="stPopover"] > button,
+        [data-testid="stPopover"] button {
+            background-color: #ffffff !important;
+            color: #14532d !important;
+            border: 1px solid #86b89a !important;
+            border-radius: 10px !important;
+            font-weight: 600 !important;
+        }
+        [data-testid="stPopover"] > button p,
+        [data-testid="stPopover"] > button span,
+        [data-testid="stPopover"] > button svg {
+            color: #14532d !important;
+            fill: #14532d !important;
+        }
+        [data-testid="stPopover"] > button:hover {
+            background-color: #1b5e3a !important;
+            color: #ffffff !important;
+            border-color: #1b5e3a !important;
+        }
+        [data-testid="stPopover"] > button:hover p,
+        [data-testid="stPopover"] > button:hover span,
+        [data-testid="stPopover"] > button:hover svg {
+            color: #ffffff !important;
+            fill: #ffffff !important;
+        }
     </style>
     """,
     unsafe_allow_html=True,
