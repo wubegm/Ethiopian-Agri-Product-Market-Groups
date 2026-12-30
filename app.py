@@ -938,7 +938,7 @@ sent_notice = st.session_state.get("last_email_sent_notice")
 if not owner_active and sent_notice:
     n_col1, n_col2 = st.columns([5, 1])
     n_col1.success(
-        f"✅ Email sent! መልዕክትዎ ለባለቤቱ ተልኳል ({sent_notice['time']}) — "
+        f"✅ Email sent! መልዕክትዎ ተልኳል ({sent_notice['time']}) — "
         f"ርዕስ: {sent_notice['subject']} | ሁኔታ: {sent_notice.get('smtp_status', 'saved')}"
     )
     if sent_notice.get("mailto_url"):
@@ -1094,7 +1094,7 @@ if owner_active:
         if unread_count > 0:
             st.markdown(
                 f'<div class="owner-alert-card">'
-                f'<strong>🔴 የባለቤት የኢሜይል ማሳወቂያ (Email sent alert):</strong> '
+                f'<strong>🔴ኢሜይል ማሳወቂያ (Email sent alert):</strong> '
                 f'{unread_count} ያልታየ መልዕክት (ጠቅላላ {msg_count}) — የመጨረሻው ከ '
                 f'<code>{html.escape(latest_owner["from"])}</code>: '
                 f'{html.escape(latest_owner["subject"])}'
@@ -1102,14 +1102,14 @@ if owner_active:
                 unsafe_allow_html=True,
             )
         with st.expander(
-            f"📥 የገቡ የኢሜይል መልዕክቶችና መልስ መስጫ ({msg_count} | {unread_count} unread)",
+            f"📥 የኢሜይል መልዕክቶችና መልስ መስጫ ({msg_count} | {unread_count} unread)",
             expanded=unread_count > 0,
         ):
             ctrl1, ctrl2 = st.columns([1, 1])
-            if ctrl1.button("ሁሉንም እንደተነበበ ምልክት አድርግ", key="mark_all_read_btn", width="stretch"):
+            if ctrl1.button("ሁሉንም እንደተነበበ ምልክት ያድርጉ", key="mark_all_read_btn", width="stretch"):
                 db_mark_all_read()
                 st.rerun()
-            if ctrl2.button("ሁሉንም መልዕክቶች አጽዳ", key="clear_all_emails_btn", width="stretch"):
+            if ctrl2.button("ሁሉንም መልዕክቶች ያጽዱ", key="clear_all_emails_btn", width="stretch"):
                 db_clear_all()
                 st.rerun()
 
@@ -1129,7 +1129,7 @@ if owner_active:
                 default_reply = replies_map.get(mid, {}).get("reply", "")
                 reply_text = st.text_area("መልስ ይጻፉ (Reply)", value=default_reply, key=reply_key, height=70)
                 r_col1, r_col2, r_col3 = st.columns([1.2, 1.4, 1])
-                if r_col1.button("መልስ አስቀምጥና ላክ (SMTP)", key=f"save_reply_{mid}"):
+                if r_col1.button("መልስ ይላኩ (SMTP)", key=f"reply {mid}"):
                     clean_reply = reply_text.strip()
                     if not clean_reply:
                         st.error("መልስ ይጻፉ።")
@@ -1148,7 +1148,7 @@ if owner_active:
                     f"?subject={urllib.parse.quote('Re: ' + item['subject'])}"
                     f"&body={urllib.parse.quote(reply_text.strip())}"
                 )
-                r_col2.link_button("በኢሜይል መልስ ላክ", reply_mailto)
+                r_col2.link_button("በኢሜይል መልስ ይላኩ", reply_mailto)
                 if r_col3.button("ተነቧል", key=f"mark_read_{mid}"):
                     db_mark_read(mid)
                     st.rerun()
