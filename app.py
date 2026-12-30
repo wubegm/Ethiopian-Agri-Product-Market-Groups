@@ -254,32 +254,12 @@ VIEWS = [
     "ሙሉ መረጃ በሰንጠረዥ (All table data)",
 ]
 
-# ---------- Top-Right Red Email Notification ----------
-msg_list = st.session_state.get("email_messages", [])
-msg_count = len(msg_list)
-
-if msg_count > 0:
-    latest = msg_list[-1]
-    raw_msg = latest.get("message", "")
-    preview_text = html.escape(raw_msg[:45] + ("..." if len(raw_msg) > 45 else ""))
-    sender_short = html.escape(latest.get("from", ""))
-    st.markdown(
-        f"""
-        <div style="position:fixed;top:3.5rem;right:1.25rem;z-index:1000050;"
-             title="From: {sender_short} — {html.escape(raw_msg)}">
-            <div class="email-notif-badge">
-                <span>✉️ {preview_text}</span>
-                <span class="email-notif-count">{msg_count}</span>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    #email notification
+st.session_state.setdefault("owner", False)
+st.session_state.setdefault("owner_pwd_nonce", 0)
+st.session_state.setdefault("email_messages", [])
 st.session_state.setdefault("uploader_nonce", 0)
 
-# ---------- Light Theme CSS (Prevents black page/containers) ----------
+# ---------- Light Theme CSS + Notification CSS ----------
 st.markdown(
     """
     <style>
@@ -388,7 +368,8 @@ st.markdown(
             color: #ffffff !important;
             border-color: #1b5e3a !important;
         }
-                /* 1. Owner password input box */
+
+        /* 1. Owner password input box */
         [data-testid="stTextInput"] div[data-baseweb="input"],
         [data-testid="stTextInput"] div[data-baseweb="base-input"],
         [data-testid="stTextInput"] input {
@@ -443,41 +424,48 @@ st.markdown(
             color: #ffffff !important;
             fill: #ffffff !important;
         }
-                /* Fixed red email notification badge at top-right */
-        .email-notif-container {
+
+        /* Fixed top-right email notification pill */
+        .notif-bar-fixed {
             position: fixed;
-            top: 4.2rem;
-            right: 1.5rem;
-            z-index: 9999;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
+            top: 3.4rem;
+            right: 1.25rem;
+            z-index: 1000050;
         }
-        .email-notif-badge {
-            background-color: #dc2626 !important;
-            color: #ffffff !important;
-            padding: 0.45rem 0.9rem;
+        .notif-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.42rem 0.9rem;
             border-radius: 999px;
             font-size: 0.88rem;
             font-weight: 700;
-            box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
             border: 2px solid #ffffff;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            animation: pulseRed 2s infinite;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
         }
-        .email-notif-count {
+        .notif-pill.idle {
+            background-color: #334155 !important;
+            color: #ffffff !important;
+        }
+        .notif-pill.alert {
+            background-color: #dc2626 !important;
+            color: #ffffff !important;
+            animation: pulseRed 1.8s infinite;
+        }
+        .notif-count {
             background-color: #ffffff;
-            color: #dc2626;
+            color: #111827;
             border-radius: 999px;
             padding: 0.05rem 0.48rem;
             font-size: 0.8rem;
             font-weight: 800;
         }
+        .notif-pill.alert .notif-count {
+            color: #dc2626;
+        }
         @keyframes pulseRed {
-            0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.5); }
-            70% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+            0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+            70% { box-shadow: 0 0 0 9px rgba(220, 38, 38, 0); }
             100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
         }
     </style>
@@ -574,14 +562,27 @@ def get_owner_password():
         return ""
 
 
-def is_owner():
+def logout_owner():
+    st.session_state["owner"] = False
+    st.session_state["owner_pwd_nonce"] += 1
+    st.session_state["uploader_nonce"] += 1
+    st.rerun()
+
+
+def render_owner_auth():
     if st.session_state.get("owner"):
+        st.sidebar.success("የባለቤት ሁነታ (Owner mode)")
+        if st.sidebar.button("ውጣ (Logout)", key="logout_owner_btn"):
+            logout_owner()
         return True
-    pwd = st.sidebar.text_input("Owner password", type="password", key="owner_pwd_input")
+
+    pwd_key = f"owner_pwd_input_{st.session_state['owner_pwd_nonce']}"
+    pwd = st.sidebar.text_input("Owner password", type="password", key=pwd_key)
     expected = get_owner_password()
     if pwd and expected and pwd == expected:
         st.session_state["owner"] = True
-        return True
+        st.session_state["owner_pwd_nonce"] += 1
+        st.rerun()
     return False
 
 
@@ -629,16 +630,14 @@ st.sidebar.header("ፋይል (File)")
 st.sidebar.caption("ቴምፕሌት ለማውረድ በዋናው ገጽ ላይ ያለውን «ቴምፕሌት አውርድ» በተን ይጠቀሙ።")
 
 uploaded_file = None
-owner_active = is_owner()
+owner_active = render_owner_auth()
 if PUBLIC_UPLOAD or owner_active:
-    uploaded_file = st.sidebar.file_uploader("Upload CSV", type="csv", key=f"csv_uploader_{st.session_state['uploader_nonce']}")
+    uploaded_file = st.sidebar.file_uploader(
+        "Upload CSV", type="csv", key=f"csv_uploader_{st.session_state['uploader_nonce']}"
+    )
     if uploaded_file is not None and st.sidebar.button("ፋይል አጽዳ (Clear upload)"):
         st.session_state["uploader_nonce"] += 1
         st.rerun()
-
-if owner_active and st.sidebar.button("ውጣ (Logout owner)"):
-    st.session_state["owner"] = False
-    st.rerun()
 
 df, source_label, is_uploaded_source = None, None, False
 if uploaded_file is not None:
@@ -678,6 +677,35 @@ markets_en = sorted(df.loc[df["product"] == sel_product_en, "market"].dropna().u
 sel_market_en = st.sidebar.selectbox("ገበያ (Market)", markets_en, format_func=market_label)
 sel_regions = st.sidebar.multiselect("ክልል (Region, optional)", sorted(df["region"].dropna().unique()))
 view_df = df[df["region"].isin(sel_regions)] if sel_regions else df
+
+# ---------- Permanent Top-Right Email Notification ----------
+msg_list = st.session_state.get("email_messages", [])
+msg_count = len(msg_list)
+
+if msg_count > 0:
+    latest = msg_list[-1]
+    raw_msg = latest.get("message", "")
+    preview = html.escape(raw_msg[:38] + ("..." if len(raw_msg) > 38 else ""))
+    sender = html.escape(latest.get("from", ""))
+    pill_class = "notif-pill alert"
+    pill_text = f"ኢሜል ኖቲፊኬሽን: {preview}"
+    title_txt = f"From: {sender} — {html.escape(raw_msg)}"
+else:
+    pill_class = "notif-pill idle"
+    pill_text = "ኢሜል ኖቲፊኬሽን"
+    title_txt = "አዲስ የኢሜይል መልዕክት የለም"
+
+st.markdown(
+    f"""
+    <div class="notif-bar-fixed" title="{title_txt}">
+        <div class="{pill_class}">
+            <span>✉️ {pill_text}</span>
+            <span class="notif-count">{msg_count}</span>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 # ---------- Header & Upload Alert ----------
 st.markdown(
@@ -734,10 +762,19 @@ with act1:
                     "subject": subject.strip(),
                     "message": message.strip(),
                 })
-                body_text = f"From: {sender_email.strip()}\nMarket (EN): {mkt_en_out}\nProduct (EN): {prod_en_out}\n\n{message.strip()}"
-                mailto_url = f"mailto:{urllib.parse.quote(contact_email)}?subject={urllib.parse.quote(subject.strip())}&body={urllib.parse.quote(body_text)}"
+                st.toast(f"አዲስ የኢሜይል መልዕክት ተቀምጧል ({sender_email.strip()})", icon="✉️")
+                body_text = (
+                    f"From: {sender_email.strip()}\nMarket (EN): {mkt_en_out}\n"
+                    f"Product (EN): {prod_en_out}\n\n{message.strip()}"
+                )
+                mailto_url = (
+                    f"mailto:{urllib.parse.quote(contact_email)}"
+                    f"?subject={urllib.parse.quote(subject.strip())}"
+                    f"&body={urllib.parse.quote(body_text)}"
+                )
                 st.success(f"ተቀምጧል: {mkt_en_out} / {prod_en_out}")
                 st.link_button("በኢሜይል መተግበሪያ ክፈት", mailto_url)
+                st.rerun()
 
 with act2:
     render_template_download()
@@ -822,3 +859,4 @@ st.markdown(
     f'{html.escape(contact_email)} &nbsp;|&nbsp; {html.escape(contact_phone)}</div>',
     unsafe_allow_html=True,
 )
+
