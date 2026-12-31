@@ -606,7 +606,7 @@ def adapt_and_normalize(data: pd.DataFrame, reference_df: pd.DataFrame | None = 
 def render_owner_auth():
     if st.session_state.get("owner"):
         st.sidebar.success("የባለቤት (Owner)")
-        if st.sidebar.button("ይውጡ", key="logout_owner_btn"):
+        if st.sidebar.button("ይውጡ(loguot)", key="logout_owner_btn"):
             st.session_state["owner"] = False
             st.rerun()
         return True
@@ -621,7 +621,7 @@ def render_owner_auth():
                 st.session_state["owner_pwd_nonce"] += 1
                 st.rerun()
             else:
-                st.session_state["owner_auth_error"] = "የተሳሳተ የይለፍ ቃል ወይም OWNER_PASSWORD አልተዋቀረም።"
+                st.session_state["owner_auth_error"] = "የተሳሳተ የይለፍ ቃል (Invalid Password)።"
     if st.session_state.get("owner_auth_error"):
         st.sidebar.error(st.session_state["owner_auth_error"])
     return False
