@@ -405,6 +405,21 @@ def build_market_context(data: pd.DataFrame, query_text: str, limit: int = 20) -
     return "\n".join(summary_lines) + "\n\nCSV_ROWS:\n" + rows_csv
 
 
+def format_csv_fallback_summary(data: pd.DataFrame, query_text: str) -> str:
+    markets, products, regions, places = _extract_query_terms(data, query_text)
+    parts = [
+        "በአሁኑ ጊዜ የቀጥታ (live) የዛሬ የገበያ ዋጋ ምንጭ ስላልተያያዘ እና/ወይም AI ቁልፍ ስላልተዋቀረ የቅጽበታዊ ዋጋ መስጠት አይቻልም።"
+    ]
+    if places and not markets:
+        parts.append(f"ለተጠቀሰው ቦታ ({', '.join(places)}) በተጫነው ፋይል ውስጥ ቀጥተኛ የገበያ ረድፍ አልተገኘም።")
+    if products:
+        parts.append(f"የተለዩ ምርቶች: {', '.join(products)}።")
+    if regions:
+        parts.append(f"የተለዩ ክልሎች: {', '.join(regions)}።")
+    parts.append("ዝርዝር የዋጋ ለውጥ እና ርቀት ለማየት ከታች ያለውን ሰንጠረዥ ወይም የገበያ መረጃ ማዕከልን ያማክሩ።")
+    return " ".join(parts)
+
+
 def answer_market_question_ai(data: pd.DataFrame, question: str) -> str:
     q = (question or "").strip()
     if not q:
@@ -413,20 +428,15 @@ def answer_market_question_ai(data: pd.DataFrame, question: str) -> str:
     context_csv = build_market_context(data, q)
     api_key = _secret_or_env("GEMINI_API_KEY")
 
-    if not api_key:
-        if not context_csv:
-            return "በተጫነው ፋይል ውስጥ የገበያ መረጃ አልተገኘም።"
-        return (
-            "GEMINI_API_KEY ስላልተዋቀረ ከተጫነው ፋይል የተገኘው የሚዛመድ መረጃ ይኸውና (የቀጥታ የዛሬ ዋጋ ላይሆን ይችላል):\n\n"
-            f"```csv\n{context_csv}\n```"
-        )
+    if not api_key or not context_csv:
+        return format_csv_fallback_summary(data, q)
 
     prompt = (
-        "You are an Ethiopian agricultural market assistant. Answer in clear, polite Amharic. "
+        "You are an Ethiopian agricultural market assistant. Reply in concise, natural Amharic ONLY. "
+        "NEVER dump raw CSV rows or code blocks. "
         "The user may ask about ANY market, product, or region in Ethiopia. "
-        "Use ONLY the CSV_ROWS and summary below for prices, volatility, trends, rainfall anomalies, distances, and market groups. "
-        "If price_etb is missing or the exact market/product is absent from CSV_ROWS, say that clearly without inventing prices, "
-        "and mention the closest matching rows if available. Note that live today's market price requires a live external feed.\n\n"
+        "Use ONLY verified CSV_ROWS/summary values for metrics; if price_etb is missing or the exact market/product "
+        "is absent, say that clearly in one sentence and state that live today's price requires an external live feed.\n\n"
         f"Question: {q}\n\n{context_csv}"
     )
     url = (
@@ -444,12 +454,9 @@ def answer_market_question_ai(data: pd.DataFrame, question: str) -> str:
             payload = json.loads(resp.read().decode("utf-8"))
         parts = payload["candidates"][0]["content"]["parts"]
         text = "\n".join(p.get("text", "") for p in parts if p.get("text")).strip()
-        return text or "AI ባዶ መልስ መለሰ።"
-    except Exception as exc:
-        return (
-            f"AI መልስ ማምጣት አልተቻለም ({exc})። ከተጫነው ፋይል የተገኘው መረጃ:\n\n"
-            f"```csv\n{context_csv}\n```"
-        )
+        return text or format_csv_fallback_summary(data, q)
+    except Exception:
+        return format_csv_fallback_summary(data, q)
 
 
 def focus_inbox_message(msg_id: int):
@@ -747,14 +754,18 @@ if PUBLIC_UPLOAD and not owner_active:
     sent_notice = st.session_state.get("last_email_sent_notice")
     if sent_notice:
         n_col1, n_col2 = st.columns([5, 1])
-        n_col1.success(f"✅ መልዕክትዎ ተልኳል፤ እናመሰግናለን! አባክዎ በላኩት ኢሜይል መልስ ይጠብቁ(Message is Sent; thank you! Please wait for a reply to the email you sent.)({sent_notice['time']}) — ርዕስ: {sent_notice['subject']}")
+        n_col1.success(
+            f"✅ መልዕክትዎ ተልኳል፤ እናመሰግናለን! አባክዎ በላኩት ኢሜይል መልስ ይጠብቁ "
+            f"(Message is Sent; thank you! Please wait for a reply to the email you sent.) "
+            f"({sent_notice['time']}) — ርዕስ: {sent_notice['subject']}"
+        )
         if sent_notice.get("mailto_url"):
             st.link_button("በኢሜይል መተግበሪያ ይክፈቱ", sent_notice["mailto_url"])
         if n_col2.button("ይዝጉ", key="dismiss_sent_notice_btn", width="stretch"):
             st.session_state["last_email_sent_notice"] = None
             st.rerun()
 
-    with st.expander("✉️ ለመረጃ ማዕከል ይላኩ ይላኩ", expanded=False):
+    with st.expander("✉️ ለመረጃ ማዕከል ይላኩ", expanded=False):
         with st.form("user_inquiry_form", clear_on_submit=True):
             sender_email = st.text_input("የእርስዎ ኢሜይል (Your email)")
             inquiry_subject = st.text_input("ርዕስ (Subject)", value=f"የገበያ ጥያቄ :- {sel_market_en} - {sel_product_en}")
@@ -762,22 +773,41 @@ if PUBLIC_UPLOAD and not owner_active:
             submitted = st.form_submit_button("መልዕክት ይላኩ", width="stretch")
         if submitted:
             now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-            clean_sender = (sender_email or "anonymous@user.local").strip()
+            clean_sender = (sender_email or "").strip()
             clean_subject = (inquiry_subject or "Market inquiry").strip()
             clean_body = (inquiry_body or "").strip()
-            db_insert_message(
+
+            ai_reply = answer_market_question_ai(view_df, f"{clean_subject} {clean_body}")
+            email_body_to_sender = (
+                f"ሰላም፣ ጥያቄዎን ተቀብለናል።\n\n"
+                f"የAI ፈጣን ምላሽ:\n{ai_reply}\n\n"
+                f"የላኩት ጥያቄ:\n{clean_body}"
+            )
+            if "@" in clean_sender:
+                _, resend_status = send_resend_email(
+                    to_addr=clean_sender,
+                    subject=f"Re: {clean_subject}",
+                    body=email_body_to_sender,
+                    reply_to=contact_email,
+                )
+            else:
+                resend_status = "no_sender_email"
+
+            new_id = db_insert_message(
                 {
                     "time": now_str,
-                    "from": clean_sender,
+                    "from": clean_sender or "anonymous@user.local",
                     "market_am": market_label(sel_market_en),
                     "market_en": sel_market_en,
                     "product_am": product_label(sel_product_en),
                     "product_en": sel_product_en,
                     "subject": clean_subject,
                     "message": clean_body,
-                    "smtp_status": "saved_in_db",
+                    "smtp_status": resend_status,
                 }
             )
+            db_save_reply(msg_id=new_id, reply_text=ai_reply, smtp_status=resend_status)
+
             mailto_url = (
                 f"mailto:{urllib.parse.quote(contact_email)}"
                 f"?subject={urllib.parse.quote(clean_subject)}"
