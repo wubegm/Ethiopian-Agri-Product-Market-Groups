@@ -1,7 +1,9 @@
 import html
+import json
 import os
 import sqlite3
 import urllib.parse
+import urllib.request
 from datetime import datetime
 
 import altair as alt
@@ -80,8 +82,65 @@ MARKET_AM = {
     "Jimma": "ጅማ",
     "Harar": "ሐረር",
 }
+REGION_AM = {
+    "Afar": "አፋር",
+    "Amhara": "አማራ",
+    "B. Gumuz": "ቤንሻንጉል ጉሙዝ",
+    "Dire Dawa": "ድሬ ዳዋ",
+    "Gambela": "ጋምቤላ",
+    "Harari": "ሐረሪ",
+    "Oromia": "ኦሮሚያ",
+    "SNNPR": "ደቡብ ብ/ብ/ሕ (SNNPR)",
+    "Somali": "ሶማሌ",
+    "Tigray": "ትግራይ",
+}
 AM_TO_PRODUCT = {v.strip(): k for k, v in PRODUCT_AM.items()}
 AM_TO_MARKET = {v.strip(): k for k, v in MARKET_AM.items()}
+
+ETHIOPIA_CITY_ALIASES = {
+    "addis ababa": "Addis Ababa",
+    "አዲስ አበባ": "Addis Ababa",
+    "finfinne": "Addis Ababa",
+    "hawassa": "Hawassa",
+    "ሐዋሳ": "Hawassa",
+    "ሃዋሳ": "Hawassa",
+    "shashemene": "Shashemene",
+    "ሻሸመኔ": "Shashemene",
+    "adama": "Adama",
+    "አዳማ": "Adama",
+    "nazret": "Adama",
+    "bahir dar": "Bahir Dar",
+    "ባሕር ዳር": "Bahir Dar",
+    "ባህር ዳር": "Bahir Dar",
+    "gondar": "Gondar",
+    "ጎንደር": "Gondar",
+    "mekele": "Mekele",
+    "መቀሌ": "Mekele",
+    "dire dawa": "Dire Dawa",
+    "ድሬ ዳዋ": "Dire Dawa",
+    "jimma": "Jimma",
+    "ጅማ": "Jimma",
+    "harar": "Harar",
+    "ሐረር": "Harar",
+    "dessie": "Dessie",
+    "ደሴ": "Dessie",
+    "arba minch": "Arba Minch",
+    "አርባ ምንጭ": "Arba Minch",
+    "jijiga": "Jijiga",
+    "ጅጅጋ": "Jijiga",
+    "sodo": "Sodo",
+    "ሶዶ": "Sodo",
+    "wolaita": "Wolaita",
+    "ወላይታ": "Wolaita",
+    "nekemte": "Nekemte",
+    "ነቀምቴ": "Nekemte",
+    "axum": "Axum",
+    "አክሱም": "Axum",
+    "gambeella": "Gambela",
+    "ጋምቤላ": "Gambela",
+    "assosa": "Assosa",
+    "አሶሳ": "Assosa",
+}
 
 GROUP_LABEL = {
     0: "ከአዲስ አበባ ርቀው ያሉ የእህል ገበያዎች (Distant grain markets)",
@@ -251,6 +310,146 @@ def send_resend_email(to_addr: str, subject: str, body: str, reply_to: str = "")
         return True, f"Sent via Resend ({msg_id})" if msg_id else "Sent via Resend"
     except Exception as exc:
         return False, f"Resend error: {exc}"
+
+
+def _extract_query_terms(data: pd.DataFrame, query_text: str) -> tuple[list[str], list[str], list[str], list[str]]:
+    q = (query_text or "").strip().lower()
+    matched_markets: list[str] = []
+    matched_products: list[str] = []
+    matched_regions: list[str] = []
+    mentioned_places: list[str] = []
+
+    for alias, canon in ETHIOPIA_CITY_ALIASES.items():
+        if alias in q and canon not in mentioned_places:
+            mentioned_places.append(canon)
+
+    if "market" in data.columns:
+        for val in data["market"].dropna().astype(str).unique():
+            en_low = val.lower()
+            am_low = MARKET_AM.get(val, "").lower()
+            if (en_low and en_low in q) or (am_low and am_low in q) or (val in mentioned_places):
+                matched_markets.append(val)
+
+    for am_name, en_name in AM_TO_MARKET.items():
+        if am_name.lower() in q and en_name not in matched_markets:
+            matched_markets.append(en_name)
+
+    if "product" in data.columns:
+        for val in data["product"].dropna().astype(str).unique():
+            en_low = val.lower()
+            am_low = PRODUCT_AM.get(val, "").lower()
+            if (en_low and en_low in q) or (am_low and am_low in q):
+                matched_products.append(val)
+
+    for am_name, en_name in AM_TO_PRODUCT.items():
+        if am_name.lower() in q and en_name not in matched_products:
+            matched_products.append(en_name)
+
+    if any(tok in q for tok in ["በቆሎ", "ቦቆሎ", "maize", "corn"]) and "product" in data.columns:
+        for candidate in data["product"].dropna().astype(str).unique():
+            if any(k in candidate.lower() for k in ["maize", "corn"]) and candidate not in matched_products:
+                matched_products.append(candidate)
+
+    if "region" in data.columns:
+        for val in data["region"].dropna().astype(str).unique():
+            if val.lower() in q or REGION_AM.get(val, "").lower() in q:
+                matched_regions.append(val)
+
+    return matched_markets, matched_products, matched_regions, mentioned_places
+
+
+def build_market_context(data: pd.DataFrame, query_text: str, limit: int = 20) -> str:
+    if data is None or data.empty:
+        return ""
+
+    markets, products, regions, places = _extract_query_terms(data, query_text)
+    sub = data.copy()
+
+    exact_market_found = bool(markets)
+    if markets and "market" in sub.columns:
+        m_df = sub[sub["market"].isin(markets)]
+        if not m_df.empty:
+            sub = m_df
+    if products and "product" in sub.columns:
+        p_df = sub[sub["product"].isin(products)]
+        if not p_df.empty:
+            sub = p_df
+    if regions and "region" in sub.columns:
+        r_df = sub[sub["region"].isin(regions)]
+        if not r_df.empty:
+            sub = r_df
+
+    cols = [
+        c
+        for c in ["market", "product", "region", "price_etb", *FEATURES, "group_label"]
+        if c in sub.columns
+    ]
+    summary_lines = [
+        f"total_rows_in_view={len(data)}",
+        f"mentioned_places={places or ['none_detected']}",
+        f"exact_market_match_in_csv={exact_market_found}",
+        f"matched_markets={markets or ['all']}",
+        f"matched_products={products or ['all']}",
+        f"matched_regions={regions or ['all']}",
+    ]
+    if "price_etb" in sub.columns:
+        valid_prices = pd.to_numeric(sub["price_etb"], errors="coerce").dropna()
+        if not valid_prices.empty:
+            summary_lines.append(
+                f"price_etb_summary: min={valid_prices.min():.2f}, median={valid_prices.median():.2f}, max={valid_prices.max():.2f}, count={len(valid_prices)}"
+            )
+        else:
+            summary_lines.append("price_etb_summary: no numeric prices recorded in matched rows")
+
+    rows_csv = sub[cols].head(limit).to_csv(index=False)
+    return "\n".join(summary_lines) + "\n\nCSV_ROWS:\n" + rows_csv
+
+
+def answer_market_question_ai(data: pd.DataFrame, question: str) -> str:
+    q = (question or "").strip()
+    if not q:
+        return "እባክዎ ጥያቄዎን ያስገቡ።"
+
+    context_csv = build_market_context(data, q)
+    api_key = _secret_or_env("GEMINI_API_KEY")
+
+    if not api_key:
+        if not context_csv:
+            return "በተጫነው ፋይል ውስጥ የገበያ መረጃ አልተገኘም።"
+        return (
+            "GEMINI_API_KEY ስላልተዋቀረ ከተጫነው ፋይል የተገኘው የሚዛመድ መረጃ ይኸውና (የቀጥታ የዛሬ ዋጋ ላይሆን ይችላል):\n\n"
+            f"```csv\n{context_csv}\n```"
+        )
+
+    prompt = (
+        "You are an Ethiopian agricultural market assistant. Answer in clear, polite Amharic. "
+        "The user may ask about ANY market, product, or region in Ethiopia. "
+        "Use ONLY the CSV_ROWS and summary below for prices, volatility, trends, rainfall anomalies, distances, and market groups. "
+        "If price_etb is missing or the exact market/product is absent from CSV_ROWS, say that clearly without inventing prices, "
+        "and mention the closest matching rows if available. Note that live today's market price requires a live external feed.\n\n"
+        f"Question: {q}\n\n{context_csv}"
+    )
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.5-flash:generateContent?key={urllib.parse.quote(api_key)}"
+    )
+    req = urllib.request.Request(
+        url,
+        data=json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        parts = payload["candidates"][0]["content"]["parts"]
+        text = "\n".join(p.get("text", "") for p in parts if p.get("text")).strip()
+        return text or "AI ባዶ መልስ መለሰ።"
+    except Exception as exc:
+        return (
+            f"AI መልስ ማምጣት አልተቻለም ({exc})። ከተጫነው ፋይል የተገኘው መረጃ:\n\n"
+            f"```csv\n{context_csv}\n```"
+        )
 
 
 def focus_inbox_message(msg_id: int):
@@ -548,7 +747,7 @@ if PUBLIC_UPLOAD and not owner_active:
     sent_notice = st.session_state.get("last_email_sent_notice")
     if sent_notice:
         n_col1, n_col2 = st.columns([5, 1])
-        n_col1.success(f"✅ መልዕክትዎ ተቀምጧል ({sent_notice['time']}) — ርዕስ: {sent_notice['subject']}")
+        n_col1.success(f"✅ መልዕክትዎ ተልኳል፤ እናመሰግናለን! አባክዎ በላኩት ኢሜይል መልስ ይጠብቁ(Message is Sent; thank you! Please wait for a reply to the email you sent.)({sent_notice['time']}) — ርዕስ: {sent_notice['subject']}")
         if sent_notice.get("mailto_url"):
             st.link_button("በኢሜይል መተግበሪያ ይክፈቱ", sent_notice["mailto_url"])
         if n_col2.button("ይዝጉ", key="dismiss_sent_notice_btn", width="stretch"):
@@ -632,6 +831,16 @@ m3.markdown(f'<div class="summary-card"><div class="summary-label">የዋጋ ለ
 m4.markdown(f'<div class="summary-card"><div class="summary-label">ከአዲስ አበባ ርቀት</div><div class="summary-value">{float(row_ref["dist_addis_km"]):.0f} km</div></div>', unsafe_allow_html=True)
 
 st.info(f"**ቡድን:** {GROUP_LABEL.get(cluster_id, 'ያልተመደበ')} — {GROUP_ADVICE.get(cluster_id, '')}")
+
+with st.expander("🤖 AI የገበያ ጥያቄ መልስ (ከየትኛውም ገበያና ምርት ይጠይቁ)", expanded=False):
+    ai_q = st.text_input(
+        "ጥያቄዎን ያስገቡ",
+        value="",
+        placeholder="ለምሳሌ፡ በጎንደር የጤፍ ሁኔታ ምንድነው? ወይም በሐዋሳ የበቆሎ ዋጋ ስንት ነው?",
+        key="ai_market_question_input",
+    )
+    if st.button("AI ይመልስ", key="ask_market_ai_btn", width="stretch"):
+        st.markdown(answer_market_question_ai(view_df, ai_q))
 
 tab_view = st.radio("እይታ ይምረጡ", VIEWS, horizontal=True)
 if tab_view == VIEWS[0]:
